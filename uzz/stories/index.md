@@ -8,8 +8,11 @@
 
 | id | title | status |
 |----|-------|--------|
-| transport/US-000001 | Connect to the MCP Server over Streamable HTTP | WIP |
+| transport/US-000001 | Connect to the MCP Server over Streamable HTTP | DONE |
 | transport/US-000007 | Report Tool Failures as MCP Tool Errors | TODO |
+| transport/US-000010 | Choose the Server Port or Get a Random One | TODO |
+| transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
+| transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
 
 ## tools
 
@@ -27,6 +30,15 @@
 | sandbox/US-000005 | Leave Server Classes Unrestricted | TODO |
 | sandbox/US-000006 | Deny Network Access to Tool Code | TODO |
 | sandbox/US-000008 | Log Denied Operations on the Server | TODO |
+
+## discovery
+
+| id | title | status |
+|----|-------|--------|
+| discovery/US-000013 | Ship the Client Library as a Separate Jar | TODO |
+| discovery/US-000014 | Discover Servers on the Local Network | TODO |
+| discovery/US-000015 | Fail Clearly when No Server Is Found | TODO |
+| discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | TODO |
 
 ### Keywords
 - stories
