@@ -1,0 +1,45 @@
+# Coding Standard
+
+## Purpose
+
+This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-mcp-server`).
+
+## General Principles
+
+- Prefer clear, readable, and maintainable code.
+- Keep components small and focused.
+- Favour composition over duplication.
+- Write code that is easy to test.
+- Respect the sandbox: tool code must not open network connections, execute external processes, exit the JVM, or change system properties, and may touch the filesystem only inside the configured allowed roots.
+
+## Java Conventions
+
+- Target Java 21 LTS (`java.version` in `pom.xml`).
+- Use `com.uzzomcp` as the root package (the application class is `com.uzzomcp.server.UzzoMcpApplication`).
+- Prefer `final` classes and fields where inheritance or mutation is not required.
+- Use constructor injection for Spring beans; avoid field injection.
+- Keep MCP tool registrations on small, dedicated classes.
+
+## Testing Conventions
+
+- Use JUnit Jupiter for tests.
+- Use AssertJ with BDD style assertions via then() rather than assertThat().
+- Tests run with `-Djava.security.manager=allow`, as configured for Maven Surefire.
+- Test names must use snake_case format.
+- Prefer behavior-focused test names.
+- Use snake_case naming only for test method names.
+
+## Documentation Conventions
+
+- Document public and non-obvious classes and methods with Javadoc.
+- Keep comments focused on intent and rationale, not on restating the code.
+- Update `README.md` when user-visible behaviour or requirements change.
+
+### Keywords
+- coding-standard
+- conventions
+- style
+- quality
+- testing
+- java-21
+- spring-boot
