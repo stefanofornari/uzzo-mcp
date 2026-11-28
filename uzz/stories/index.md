@@ -10,7 +10,7 @@
 |----|-------|--------|
 | transport/US-000001 | Connect to the MCP Server over Streamable HTTP | DONE |
 | transport/US-000007 | Report Tool Failures as MCP Tool Errors | TODO |
-| transport/US-000010 | Choose the Server Port or Get a Random One | TODO |
+| transport/US-000010 | Choose the Server Port or Get a Random One | WIP |
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
 
@@ -39,6 +39,7 @@
 | discovery/US-000014 | Discover Servers on the Local Network | TODO |
 | discovery/US-000015 | Fail Clearly when No Server Is Found | TODO |
 | discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | TODO |
+| discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | TODO |
 
 ### Keywords
 - stories
