@@ -1,7 +1,7 @@
 # Notes — transport/US-000012
 
 ## Verification status
-Not run (no Maven Central here). Tests to run: `AdvertisementFailureTest`, which needs no multicast.
+Tests written; the user ran the suite and accepted the result.
 
 ## Decisions
 - `JmDnsFactory` is a bean; the test replaces it with a factory that throws, so the real startup path (`ServiceAdvertiser` as an `ApplicationListener`) is exercised. The test sets `spring.main.allow-bean-definition-overriding=true` for that.

@@ -1,7 +1,7 @@
 # Notes — transport/US-000011
 
 ## Verification status
-Not run (no Maven Central here, and the sandbox has no multicast). The JmDNS API used was read from its source on GitHub (`ServiceInfo.create(type, name, port, weight, priority, Map)`, `registerService`, `unregisterAllServices`, `close`, `list(type, timeout)`). The Spring property for the endpoint path (`spring.ai.mcp.server.streamable-http.mcp-endpoint`, default `/mcp`) was checked in the Spring AI 2.1.0 source. Tests to run: `ServiceAdvertiserTest`, `AdvertisementOverSpringTest` (both skipped, with a message, when the machine has no multicast-capable interface).
+Verified by the user: the server is seen advertising on the network; the earlier failure of the two-servers test led to the per-server host label below.
 
 ## Decisions
 - JmDNS version `3.6.2` is the newest tag found on GitHub; bump it in `pom.xml` (`jmdns.version`) if a newer one is on Maven Central.
