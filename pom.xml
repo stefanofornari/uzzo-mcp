@@ -95,6 +95,8 @@
                 <configuration>
                     <excludes>
                         <exclude>com/uzzomcp/demo/**</exclude>
+                        <!-- the client library has a jar of its own (discovery/US-000013) -->
+                        <exclude>com/uzzomcp/client/**</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -126,6 +128,19 @@
                         <configuration>
                             <descriptors>
                                 <descriptor>src/main/assembly/demo-tools.xml</descriptor>
+                            </descriptors>
+                            <appendAssemblyId>true</appendAssemblyId>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>make-client</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor>src/main/assembly/client.xml</descriptor>
                             </descriptors>
                             <appendAssemblyId>true</appendAssemblyId>
                         </configuration>

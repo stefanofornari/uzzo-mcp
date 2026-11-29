@@ -17,6 +17,13 @@
             <destName>demo-tools.jar</destName>
             <fileMode>0644</fileMode>
         </file>
+        <!-- the client library jar, built by the client assembly -->
+        <file>
+            <source>target/${project.artifactId}-${project.version}-client.jar</source>
+            <outputDirectory>client</outputDirectory>
+            <destName>uzzo-mcp-client-${project.version}.jar</destName>
+            <fileMode>0644</fileMode>
+        </file>
     </files>
 
     <fileSets>
