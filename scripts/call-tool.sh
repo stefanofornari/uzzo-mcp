@@ -4,7 +4,7 @@
 # Calls a tool (needs an open session, see initialize.sh).
 #
 # Usage: scripts/call-tool.sh <tool name> [arguments as JSON, default {}]
-#   e.g. scripts/call-tool.sh GetCurrentTime
+#   e.g. scripts/call-tool.sh GetPublicAddress
 #
 
 . "$(dirname "$0")/common.sh"
