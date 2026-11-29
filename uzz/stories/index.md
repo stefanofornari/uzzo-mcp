@@ -20,6 +20,7 @@
 | id | title | status |
 |----|-------|--------|
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
+| server/US-000020 | Log Every Tool Call with its Outcome | TODO |
 
 ## tools
 
@@ -28,7 +29,6 @@
 | tools/US-000002 | Load Tools from Jars in the Tools Directory | DONE |
 | tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
 | tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
-| tools/US-000020 | Log Every Tool Call with its Outcome | TODO |
 
 ## sandbox
 
