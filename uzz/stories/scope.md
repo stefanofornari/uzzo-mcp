@@ -17,6 +17,7 @@ Functional domains:
   - [ ] Port taken from Spring's `server.port` (`--server.port` on the command line); when none is given, a random free port is chosen by the OS and logged
   - [ ] Port in use (explicit or random) advertised over UDP with mDNS/DNS-SD as `_mcp._tcp.local.` (SRV: host and port; TXT: `path`, `version`), announced at startup and withdrawn at shutdown, using the JmDNS library
   - [ ] Failure to start the advertisement does not stop the server; a warning is logged
+  - [ ] Command line checked before anything starts: only the documented options (`--server.port`, `--uzzo.tools.dir`, `--help`/`-h`) are accepted; `--help` prints the usage, and an unknown option, a stray argument or an invalid value prints the error and the usage and stops with exit status 2
   - [ ] Distribution package (tar.gz and directory) built by the Maven Assembly plugin, with a launcher script (`bin/uzzo-mcp`), the server jar in `lib/`, `config/`, `tools/` and `log/` directories, so the server starts with one command
   - [ ] Tool failures, including policy denials, returned to the MCP client as tool errors without stack traces
 * **Security & Sandboxing**:
@@ -56,6 +57,7 @@ Functional domains:
 * Automatic re-discovery, reconnection, retry or continuous tracking of a server that restarted on a new port
 * A `ToolProvider` merging the tools of several servers (and the tool-name clash rules that would need)
 * Client libraries for languages other than Java (they can use standard mDNS/DNS-SD directly)
+* Arbitrary Spring Boot command-line options (any other setting goes through `JAVA_OPTS` with `-D` or `config/application.properties`)
 * Windows launcher scripts, an installer or a container image for the distribution package
 * Splitting the project into several Maven modules (the client library is a second assembly of the single module)
 * Persistent configuration repository for the allowed roots (most likely a database) and the API to manage it: to be scoped separately
