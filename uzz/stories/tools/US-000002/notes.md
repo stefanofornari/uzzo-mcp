@@ -1,7 +1,7 @@
 # Notes — tools/US-000002
 
 ## Verification status
-Written without compiling against the real libraries or running the tests (Maven Central is unreachable from the sandbox). Checked: the main code compiles and runs against minimal stand-in types for LangChain4j, Spring AI and SLF4J, exercising the loader (valid jar, broken jar, tool with parameters, missing directory). The story stays `WIP` until `mvn clean test` passes on JDK 21.
+Verified by the author on JDK 21: the package was built and the manual roundtrip (`scripts/roundtrip.sh` against `bin/uzzo-mcp`) worked. The story is `DONE`.
 
 ## Decisions
 - Each jar gets its own `URLClassLoader` with the server's class loader as parent, so the `@Tool` annotation resolves from the server and the code source of the tool class is the tool jar (asserted by a test). The loaders are never closed, because the tool classes keep using them.

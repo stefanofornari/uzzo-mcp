@@ -1,7 +1,7 @@
 # Notes — tools/US-000009
 
 ## Verification status
-The package could not be built here. The descriptors and the pom are well-formed XML; the rest is unverified. The story stays `WIP` until `mvn clean package` produces `tools/demo-tools.jar` in the package and a server started from it lists `GetPublicAddress`.
+Verified by the author on JDK 21: the package was built and the manual roundtrip (`scripts/roundtrip.sh` against `bin/uzzo-mcp`) worked. The story is `DONE`.
 
 ## Decisions
 - `demo-tools.jar` is built by the Assembly plugin from `target/classes`, `com/uzzomcp/demo/**` only (`src/main/assembly/demo-tools.xml`, format `jar`); the file is `target/uzzo-mcp-server-<version>-demo-tools.jar`.

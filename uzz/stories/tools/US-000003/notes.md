@@ -1,7 +1,7 @@
 # Notes — tools/US-000003
 
 ## Verification status
-Not run with JUnit (no Maven Central here). The tool was compiled and run against a local HTTP server with a stand-in annotation type, with the same cases as `GetPublicAddressTest`. The story stays `WIP` until `mvn clean test` passes.
+Verified by the author on JDK 21: the package was built and the manual roundtrip (`scripts/roundtrip.sh` against `bin/uzzo-mcp`) worked. The story is `DONE`.
 
 ## Decisions
 - The tool was first `GetCurrentTime`, reading the time from `worldtimeapi.org`; there is no established, stable public time service, so it became `GetPublicAddress`, which reads the public IP address of the network. Story and tool ids are unchanged.

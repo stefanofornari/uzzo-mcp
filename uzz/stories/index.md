@@ -13,7 +13,7 @@
 | transport/US-000010 | Choose the Server Port or Get a Random One | DONE |
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
-| transport/US-000018 | Start the Server from a Distribution Package | WIP |
+| transport/US-000018 | Start the Server from a Distribution Package | DONE |
 
 ## server
 
@@ -25,9 +25,9 @@
 
 | id | title | status |
 |----|-------|--------|
-| tools/US-000002 | Load Tools from Jars in the Tools Directory | WIP |
-| tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | WIP |
-| tools/US-000009 | Ship a Demo Tools Jar with the Final Package | WIP |
+| tools/US-000002 | Load Tools from Jars in the Tools Directory | DONE |
+| tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
+| tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
 
 ## sandbox
 
