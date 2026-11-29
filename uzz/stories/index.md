@@ -28,6 +28,7 @@
 | tools/US-000002 | Load Tools from Jars in the Tools Directory | DONE |
 | tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
 | tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
+| tools/US-000020 | Log Every Tool Call with its Outcome | TODO |
 
 ## sandbox
 
@@ -36,7 +37,7 @@
 | sandbox/US-000004 | Install the SecurityManager at Startup | DONE |
 | sandbox/US-000005 | Leave Server Classes Unrestricted | DONE |
 | sandbox/US-000006 | Deny Network Access to Tool Code | DONE |
-| sandbox/US-000008 | Log Denied Operations on the Server | TODO |
+| sandbox/US-000008 | Log Denied Operations on the Server | WIP |
 
 ## discovery
 
