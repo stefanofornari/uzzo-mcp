@@ -19,7 +19,7 @@
 
 | id | title | status |
 |----|-------|--------|
-| server/US-000019 | Start the Server with a Documented Command Line | WIP |
+| server/US-000019 | Start the Server with a Documented Command Line | DONE |
 
 ## tools
 
@@ -33,7 +33,7 @@
 
 | id | title | status |
 |----|-------|--------|
-| sandbox/US-000004 | Install the SecurityManager at Startup | TODO |
+| sandbox/US-000004 | Install the SecurityManager at Startup | WIP |
 | sandbox/US-000005 | Leave Server Classes Unrestricted | TODO |
 | sandbox/US-000006 | Deny Network Access to Tool Code | TODO |
 | sandbox/US-000008 | Log Denied Operations on the Server | TODO |

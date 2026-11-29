@@ -1,6 +1,8 @@
 package com.uzzomcp.server;
 
 import com.uzzomcp.server.cli.StartupCommand;
+import com.uzzomcp.server.sandbox.SandboxInstallationException;
+import com.uzzomcp.server.sandbox.SandboxInstaller;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -14,17 +16,27 @@ public final class UzzoMcpApplication {
     }
 
     /**
-     * Handles the command line first (help, wrong options) and starts the server only
-     * when it is valid. A running server keeps the JVM alive, so only a failure exits here.
+     * Handles the command line first (help, wrong options), then installs the sandbox and
+     * only then starts the server. A running server keeps the JVM alive, so only a failure
+     * exits here.
      */
     public static void main(String[] args) {
-        int status = StartupCommand.commandLine(UzzoMcpApplication::start).execute(args);
+        ServerStarter starter = new ServerStarter(new SandboxInstaller()::install, UzzoMcpApplication::run);
+
+        int status;
+        try {
+            status = StartupCommand.commandLine(starter::start).execute(args);
+        } catch (SandboxInstallationException e) {
+            System.err.println(e.getMessage());
+            status = 1;
+        }
+
         if (status != 0) {
             System.exit(status);
         }
     }
 
-    private static void start(String[] arguments) {
+    private static void run(String[] arguments) {
         SpringApplication.run(UzzoMcpApplication.class, arguments);
     }
 }
