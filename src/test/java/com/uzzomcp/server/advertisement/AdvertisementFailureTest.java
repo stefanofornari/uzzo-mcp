@@ -36,7 +36,7 @@ class AdvertisementFailureTest {
         @Bean
         @Primary
         JmDnsFactory jmDnsFactory() {
-            return () -> {
+            return hostName -> {
                 throw new IOException("no multicast-capable network interface");
             };
         }
@@ -75,7 +75,7 @@ class AdvertisementFailureTest {
 
     @Test
     void advertiser_that_failed_stops_cleanly() {
-        ServiceAdvertiser advertiser = new ServiceAdvertiser("/mcp", "1.0.0", () -> {
+        ServiceAdvertiser advertiser = new ServiceAdvertiser("/mcp", "1.0.0", hostName -> {
             throw new IOException("no multicast-capable network interface");
         });
 

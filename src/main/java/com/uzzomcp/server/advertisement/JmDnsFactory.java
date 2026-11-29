@@ -11,5 +11,9 @@ import javax.jmdns.JmDNS;
 @FunctionalInterface
 interface JmDnsFactory {
 
-    JmDNS create() throws IOException;
+    /**
+     * @param hostName the host label for this server's records; it must be unique on the
+     *                 machine, or two servers (or two JmDNS instances) there clash on it
+     */
+    JmDNS create(String hostName) throws IOException;
 }

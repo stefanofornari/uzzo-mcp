@@ -60,7 +60,8 @@ class ServiceAdvertiser implements ApplicationListener<ApplicationReadyEvent>, D
     /** Announces the server on {@code port}; never throws, a failure is logged as a warning. */
     synchronized void advertise(int port) {
         try {
-            jmdns = factory.create();
+            // the host label is made of the port, so that servers on one machine never clash on the host name
+            jmdns = factory.create("uzzo-mcp-" + port);
             ServiceInfo service = ServiceInfo.create(SERVICE_TYPE, INSTANCE_NAME, port, 0, 0,
                 Map.of("path", path, "version", version));
             jmdns.registerService(service);
