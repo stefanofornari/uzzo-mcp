@@ -1,7 +1,7 @@
 # Notes — server/US-000020
 
 ## Verification status
-Not run in JUnit (no Maven Central here). A real-JDK harness showed the start and end entries with OK, DENIED (the permission as reason) and FAILED (exception class and message, a multi-line message folded to one line). Tests to run: `ToolCallLoggerTest` (uses a Logback `ListAppender` on `ToolCallLogger`).
+Verified by the user: the tests pass and the logs are as expected.
 
 ## Decisions
 - Logged by `ToolCallLogger`, called from `JarToolCallback.call`, so it sees the outcome before the message is made generic for the client.
