@@ -18,3 +18,14 @@ All authoritative project definitions, standards, requirements, and user stories
 - **Project Scope**: [`uzz/stories/scope.md`](uzz/stories/scope.md)  
 - **Authoritative Actors / Users**: [`uzz/stories/users.md`](uzz/stories/users.md)  
 - **Stories Backlog Index**: [`uzz/stories/index.md`](uzz/stories/index.md)
+
+## Run from the distribution package
+
+```
+mvn clean package
+cd target/uzzo-mcp-server-<version>      # or unpack target/uzzo-mcp-server-<version>.tar.gz
+bin/uzzo-mcp                             # random free port, written to the log
+bin/uzzo-mcp --server.port=8990          # explicit port
+```
+
+The package holds `bin/` (launcher), `lib/` (server jar), `config/` (`application.properties`, optional `uzzo-mcp.conf` with JVM options), `tools/` (tool jars) and `log/`. The MCP endpoint is `http://localhost:<port>/mcp`. `bin/dbg uzzo-mcp` starts the server with a debugger port (5005) open.

@@ -1,0 +1,40 @@
+#!/bin/bash
+
+#
+# Launches the UzzoMCP Server.
+#
+# Usage: uzzo-mcp [server arguments, e.g. --server.port=8990]
+#
+# JAVA_HOME, when set, selects the JVM; otherwise `java` from the path is used.
+# Extra JVM options can be given in JAVA_OPTS or in config/uzzo-mcp.conf.
+#
+
+# resolve links: $0 could be a symlink
+self=$(readlink -f "$0")
+scriptname=$(basename "$self")
+home=$(dirname "$(dirname "$self")")
+
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    javacmd="$JAVA_HOME/bin/java"
+else
+    javacmd="java"
+fi
+
+# ./config, ./tools and ./log are relative to the package root
+cd "$home" || exit 1
+
+jar=$(ls lib/uzzo-mcp-server-*.jar 2>/dev/null | head -n 1)
+if [ -z "$jar" ]; then
+    echo "$scriptname: no server jar found in $home/lib" >&2
+    exit 1
+fi
+
+# the SecurityManager is installed by the server itself, which needs this flag (Java 21)
+JAVA_OPTS="-Djava.security.manager=allow $JAVA_OPTS"
+
+# optional JVM settings of this installation
+if [ -f "config/uzzo-mcp.conf" ]; then
+    . "config/uzzo-mcp.conf"
+fi
+
+exec "$javacmd" $JAVA_OPTS -jar "$jar" "$@"

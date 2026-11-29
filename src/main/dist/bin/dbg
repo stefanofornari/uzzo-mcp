@@ -1,0 +1,14 @@
+#!/bin/bash
+
+#
+# Starts a command of this directory with a remote debugger port (5005) open.
+#
+# Usage: dbg uzzo-mcp [arguments]
+#
+
+scriptdir=$(cd "$(dirname "$0")" && pwd)
+
+export JAVA_OPTS="$JAVA_OPTS -agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005"
+command=$1
+shift
+exec "$scriptdir/$command" "$@"

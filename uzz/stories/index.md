@@ -13,6 +13,7 @@
 | transport/US-000010 | Choose the Server Port or Get a Random One | DONE |
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
+| transport/US-000018 | Start the Server from a Distribution Package | WIP |
 
 ## tools
 
