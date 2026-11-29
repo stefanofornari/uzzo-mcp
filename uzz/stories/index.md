@@ -33,9 +33,9 @@
 
 | id | title | status |
 |----|-------|--------|
-| sandbox/US-000004 | Install the SecurityManager at Startup | WIP |
-| sandbox/US-000005 | Leave Server Classes Unrestricted | TODO |
-| sandbox/US-000006 | Deny Network Access to Tool Code | TODO |
+| sandbox/US-000004 | Install the SecurityManager at Startup | DONE |
+| sandbox/US-000005 | Leave Server Classes Unrestricted | WIP |
+| sandbox/US-000006 | Deny Network Access to Tool Code | WIP |
 | sandbox/US-000008 | Log Denied Operations on the Server | TODO |
 
 ## discovery

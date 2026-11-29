@@ -1,0 +1,74 @@
+package com.uzzomcp.server.sandbox;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.time.Duration;
+
+import com.uzzomcp.server.UzzoMcpApplication;
+import com.uzzomcp.server.tools.TestToolJars;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+import static org.assertj.core.api.BDDAssertions.then;
+
+/**
+ * The whole server, started with the SecurityManager installed, answers an MCP client and
+ * runs a tool of a tool jar (sandbox/US-000005): the sandbox is transparent for the server.
+ */
+@SuppressWarnings("removal") // the SecurityManager is deprecated for removal; the project targets Java 21
+class ServerUnderSandboxTest {
+
+    @TempDir
+    Path tools;
+
+    @AfterEach
+    void uninstall() {
+        System.setSecurityManager(null);
+    }
+
+    @Test
+    void mcp_client_connects_lists_and_calls_tools_while_the_sandbox_is_active() throws Exception {
+        TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
+        new SandboxInstaller().install();
+
+        try (ConfigurableApplicationContext context =
+                 SpringApplication.run(UzzoMcpApplication.class, "--server.port=0", "--uzzo.tools.dir=" + tools)) {
+            int port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+            HttpClient client = HttpClient.newHttpClient();
+
+            HttpResponse<String> initialize = post(client, port, null, """
+                {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"uzzo-mcp-test","version":"0.0.0"}}}
+                """);
+            then(initialize.statusCode()).isEqualTo(200);
+            String session = initialize.headers().firstValue("Mcp-Session-Id").orElseThrow();
+            post(client, port, session, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+
+            HttpResponse<String> list = post(client, port, session, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}");
+            then(list.statusCode()).isEqualTo(200);
+            then(list.body()).contains("\"name\":\"Echo\"");
+
+            HttpResponse<String> call = post(client, port, session,
+                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"Echo\",\"arguments\":{}}}");
+            then(call.statusCode()).isEqualTo(200);
+            then(call.body()).contains("hello from the jar");
+        }
+    }
+
+    private static HttpResponse<String> post(HttpClient client, int port, String session, String body) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+            .timeout(Duration.ofSeconds(10))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (session != null) {
+            request.header("Mcp-Session-Id", session);
+        }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+}

@@ -45,7 +45,7 @@ class SandboxInstallerTest {
     }
 
     @Test
-    void installed_manager_restricts_nothing_yet() throws Exception {
+    void installed_manager_does_not_restrict_non_network_operations_of_server_code() throws Exception {
         new SandboxInstaller().install();
 
         Path file = Files.createTempFile("sandbox-", ".txt");

@@ -3,8 +3,6 @@ package com.uzzomcp.server.tools;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,6 +14,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
+import com.uzzomcp.server.sandbox.ToolClassLoader;
 import dev.langchain4j.agent.tool.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,9 +23,9 @@ import org.springframework.ai.tool.ToolCallback;
 /**
  * Loads tools from the jars of the tools directory.
  * <p>
- * Each jar gets its own class loader whose parent is the server's, so the code source
- * of a tool class is the tool jar, outside the server's own classpath (the security
- * policy relies on this). A tool is a method annotated with LangChain4j's {@code @Tool}.
+ * Each jar gets its own {@link ToolClassLoader} whose parent is the server's, so the code
+ * source of a tool class is the tool jar, outside the server's own classpath, and the
+ * security manager recognises it as tool code. A tool is a method annotated with LangChain4j's {@code @Tool}.
  * A jar that cannot be read, or a class that cannot be loaded, is skipped with a warning.
  */
 public final class ToolJarLoader {
@@ -75,9 +74,7 @@ public final class ToolJarLoader {
 
     private void loadJar(Path jar, List<ToolCallback> tools, Set<String> names) throws IOException {
         // not closed on purpose: the tool classes keep using it while the server runs
-        URLClassLoader loader = new URLClassLoader(
-            new URL[] {jar.toUri().toURL()}, ToolJarLoader.class.getClassLoader()
-        );
+        ToolClassLoader loader = new ToolClassLoader(jar.toUri().toURL(), ToolJarLoader.class.getClassLoader());
 
         try (JarFile jarFile = new JarFile(jar.toFile())) {
             Enumeration<JarEntry> entries = jarFile.entries();
