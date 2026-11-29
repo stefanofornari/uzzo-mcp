@@ -17,7 +17,7 @@ Functional domains:
   - [ ] Port taken from Spring's `server.port` (`--server.port` on the command line); when none is given, a random free port is chosen by the OS and logged
   - [ ] Port in use (explicit or random) advertised over UDP with mDNS/DNS-SD as `_mcp._tcp.local.` (SRV: host and port; TXT: `path`, `version`), announced at startup and withdrawn at shutdown, using the JmDNS library
   - [ ] Failure to start the advertisement does not stop the server; a warning is logged
-  - [ ] Command line checked before anything starts: only the documented options (`--server.port`, `--uzzo.tools.dir`, `--help`/`-h`) are accepted; `--help` prints the usage, and an unknown option, a stray argument or an invalid value prints the error and the usage and stops with exit status 2
+  - [ ] Self-documented command line for the basic startup options (`--server.port`, `--uzzo.tools.dir`), parsed with picocli before anything starts; `--help`, `-h` or `/h`, or a wrong parameter, shows the syntax message (a wrong parameter with an error and exit status 2)
   - [ ] Distribution package (tar.gz and directory) built by the Maven Assembly plugin, with a launcher script (`bin/uzzo-mcp`), the server jar in `lib/`, `config/`, `tools/` and `log/` directories, so the server starts with one command
   - [ ] Tool failures, including policy denials, returned to the MCP client as tool errors without stack traces
 * **Security & Sandboxing**:
@@ -68,7 +68,7 @@ Functional domains:
 * Running on Java 24 or later: the `SecurityManager` is permanently disabled from JDK 24 (the project targets Java 21 LTS), so a replacement sandbox is a separate effort
 
 ## Technical Context & Infrastructure
-* **Development Toolchain**: Java 21 (LTS) + Maven + Spring Boot 4.2 + Spring AI 2.1 (`spring-ai-starter-mcp-server-webmvc`) + LangChain4j (`@Tool` annotation for tool discovery) + Maven Assembly plugin (final package with `tools/demo-tools.jar` and the client library jar) + JmDNS (mDNS/DNS-SD advertisement and discovery)
+* **Development Toolchain**: Java 21 (LTS) + Maven + Spring Boot 4.2 + Spring AI 2.1 (`spring-ai-starter-mcp-server-webmvc`) + LangChain4j (`@Tool` annotation for tool discovery) + Maven Assembly plugin (final package with `tools/demo-tools.jar` and the client library jar) + JmDNS (mDNS/DNS-SD advertisement and discovery) + picocli (command line)
 * **Target Systems/Platforms**: Standalone JVM 21 server (`-Djava.security.manager=allow`); Java 23 is the ceiling because the `SecurityManager` is permanently disabled from JDK 24
 * **Project Reference Docs**:
   - Project Overview: `uzz/project/overview.md`
@@ -96,5 +96,7 @@ Functional domains:
 * jmdns
 * discovery
 * client-library
+* picocli
+* command-line
 * tool-provider
 * aiservices
