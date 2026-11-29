@@ -26,6 +26,7 @@ mvn clean package
 cd target/uzzo-mcp-server-<version>      # or unpack target/uzzo-mcp-server-<version>.tar.gz
 bin/uzzo-mcp                             # random free port, written to the log
 bin/uzzo-mcp --server.port=8990          # explicit port
+bin/uzzo-mcp --help                      # the options (also -h, /h); a wrong option shows them too
 ```
 
 The package holds `bin/` (launcher), `lib/` (server jar), `config/` (`application.properties`, optional `uzzo-mcp.conf` with JVM options), `tools/` (tool jars) and `log/`. The MCP endpoint is `http://localhost:<port>/mcp`. `bin/dbg uzzo-mcp` starts the server with a debugger port (5005) open. The package ships `tools/demo-tools.jar` with the `GetCurrentTime` demo tool.

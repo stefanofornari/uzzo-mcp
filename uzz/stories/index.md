@@ -19,7 +19,7 @@
 
 | id | title | status |
 |----|-------|--------|
-| server/US-000019 | Start the Server with a Documented Command Line | TODO |
+| server/US-000019 | Start the Server with a Documented Command Line | WIP |
 
 ## tools
 
