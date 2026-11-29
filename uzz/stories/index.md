@@ -11,8 +11,8 @@
 | transport/US-000001 | Connect to the MCP Server over Streamable HTTP | DONE |
 | transport/US-000007 | Report Tool Failures as MCP Tool Errors | DONE |
 | transport/US-000010 | Choose the Server Port or Get a Random One | DONE |
-| transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
-| transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
+| transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | WIP |
+| transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | WIP |
 | transport/US-000018 | Start the Server from a Distribution Package | DONE |
 
 ## server
