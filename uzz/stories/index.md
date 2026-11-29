@@ -19,9 +19,9 @@
 
 | id | title | status |
 |----|-------|--------|
-| tools/US-000002 | Load Tools from Jars in the Tools Directory | TODO |
-| tools/US-000003 | Provide a GetCurrentTime Tool that Reads the Time from an External URL | TODO |
-| tools/US-000009 | Ship a Demo Tools Jar with the Final Package | TODO |
+| tools/US-000002 | Load Tools from Jars in the Tools Directory | WIP |
+| tools/US-000003 | Provide a GetCurrentTime Tool that Reads the Time from an External URL | WIP |
+| tools/US-000009 | Ship a Demo Tools Jar with the Final Package | WIP |
 
 ## sandbox
 

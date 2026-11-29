@@ -1,0 +1,150 @@
+package com.uzzomcp.server.tools;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+
+import dev.langchain4j.agent.tool.Tool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.tool.ToolCallback;
+
+/**
+ * Loads tools from the jars of the tools directory.
+ * <p>
+ * Each jar gets its own class loader whose parent is the server's, so the code source
+ * of a tool class is the tool jar, outside the server's own classpath (the security
+ * policy relies on this). A tool is a method annotated with LangChain4j's {@code @Tool}.
+ * A jar that cannot be read, or a class that cannot be loaded, is skipped with a warning.
+ */
+public final class ToolJarLoader {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ToolJarLoader.class);
+
+    private final Path directory;
+
+    public ToolJarLoader(Path directory) {
+        this.directory = directory;
+    }
+
+    /** Scans the tools directory once and returns the tools found. */
+    public List<ToolCallback> load() {
+        List<ToolCallback> tools = new ArrayList<>();
+
+        if (!Files.isDirectory(directory)) {
+            LOG.info("Tools directory {} not found: no tools loaded", directory.toAbsolutePath());
+            return tools;
+        }
+
+        Set<String> names = new HashSet<>();
+        for (Path jar : jarsIn(directory)) {
+            try {
+                loadJar(jar, tools, names);
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("Skipping {}: {}", jar.getFileName(), e.toString());
+            }
+        }
+
+        LOG.info("Loaded {} tool(s) from {}", tools.size(), directory.toAbsolutePath());
+        return tools;
+    }
+
+    private static List<Path> jarsIn(Path directory) {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files
+                .filter(file -> file.getFileName().toString().endsWith(".jar"))
+                .sorted()
+                .toList();
+        } catch (IOException e) {
+            LOG.warn("Cannot read tools directory {}: {}", directory.toAbsolutePath(), e.toString());
+            return List.of();
+        }
+    }
+
+    private void loadJar(Path jar, List<ToolCallback> tools, Set<String> names) throws IOException {
+        // not closed on purpose: the tool classes keep using it while the server runs
+        URLClassLoader loader = new URLClassLoader(
+            new URL[] {jar.toUri().toURL()}, ToolJarLoader.class.getClassLoader()
+        );
+
+        try (JarFile jarFile = new JarFile(jar.toFile())) {
+            Enumeration<JarEntry> entries = jarFile.entries();
+            while (entries.hasMoreElements()) {
+                String entry = entries.nextElement().getName();
+                if (isClass(entry)) {
+                    loadClass(jar, loader, entry, tools, names);
+                }
+            }
+        }
+    }
+
+    private static boolean isClass(String entry) {
+        return entry.endsWith(".class")
+            && !entry.startsWith("META-INF/")
+            && !entry.endsWith("module-info.class");
+    }
+
+    private void loadClass(Path jar, ClassLoader loader, String entry, List<ToolCallback> tools, Set<String> names) {
+        String className = entry.substring(0, entry.length() - ".class".length()).replace('/', '.');
+
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            Object instance = null;
+
+            for (Method method : type.getDeclaredMethods()) {
+                Tool tool = method.getAnnotation(Tool.class);
+                if (tool == null) {
+                    continue;
+                }
+
+                String name = tool.name().isBlank() ? method.getName() : tool.name();
+                if (method.getParameterCount() > 0) {
+                    LOG.warn("Skipping tool {} in {}: tools with parameters are not supported yet", name, jar.getFileName());
+                    continue;
+                }
+                if (!names.add(name)) {
+                    LOG.warn("Skipping tool {} in {}: a tool with this name is already registered", name, jar.getFileName());
+                    continue;
+                }
+
+                if (instance == null) {
+                    instance = newInstance(type);
+                }
+                method.setAccessible(true);
+                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name)));
+                LOG.info("Registered tool {} from {}", name, jar.getFileName());
+            }
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError) {
+                throw (VirtualMachineError) e;
+            }
+            LOG.warn("Skipping class {} of {}: {}", className, jar.getFileName(), e.toString());
+        }
+    }
+
+    private static Object newInstance(Class<?> type) throws ReflectiveOperationException {
+        if (Modifier.isAbstract(type.getModifiers())) {
+            throw new InstantiationException(type.getName() + " is abstract");
+        }
+        var constructor = type.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        return constructor.newInstance();
+    }
+
+    private static String descriptionOf(Tool tool, String name) {
+        String description = String.join("\n", tool.value()).trim();
+        return description.isEmpty() ? name : description;
+    }
+}

@@ -29,6 +29,7 @@ Functional domains:
   - [ ] Denied operations logged server-side
 * **Tools**:
   - [ ] Tool registration and invocation wired through Spring AI MCP
+  - [ ] Manual-validation aids: a collection of `curl` scripts in `scripts/` (open a session, list tools, call a tool, full roundtrip)
   - [ ] Tool jars loaded at startup from the tools directory (default `./tools`, overridable by configuration)
   - [ ] Tool discovery by scanning the jars for classes with LangChain4j `@Tool`-annotated methods, registered through Spring AI MCP
   - [ ] Simple file system tools provided out of the box (user-provided implementation, delivered as a tool jar), including ones that modify files, restricted only by the security policy
@@ -59,6 +60,7 @@ Functional domains:
 * Splitting the project into several Maven modules (the client library is a second assembly of the single module)
 * Persistent configuration repository for the allowed roots (most likely a database) and the API to manage it: to be scoped separately
 * Network access, external process execution (`exec`), or database access for tools in v1
+* Tools with parameters (the tool annotation contract is deferred; for now only parameterless tools are registered)
 * Adding, removing or reloading tool jars while the server runs (a restart picks up changes)
 * Per-tool or per-client policies (a single policy applies to all tools)
 * Running on Java 24 or later: the `SecurityManager` is permanently disabled from JDK 24 (the project targets Java 21 LTS), so a replacement sandbox is a separate effort

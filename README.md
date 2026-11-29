@@ -28,4 +28,15 @@ bin/uzzo-mcp                             # random free port, written to the log
 bin/uzzo-mcp --server.port=8990          # explicit port
 ```
 
-The package holds `bin/` (launcher), `lib/` (server jar), `config/` (`application.properties`, optional `uzzo-mcp.conf` with JVM options), `tools/` (tool jars) and `log/`. The MCP endpoint is `http://localhost:<port>/mcp`. `bin/dbg uzzo-mcp` starts the server with a debugger port (5005) open.
+The package holds `bin/` (launcher), `lib/` (server jar), `config/` (`application.properties`, optional `uzzo-mcp.conf` with JVM options), `tools/` (tool jars) and `log/`. The MCP endpoint is `http://localhost:<port>/mcp`. `bin/dbg uzzo-mcp` starts the server with a debugger port (5005) open. The package ships `tools/demo-tools.jar` with the `GetCurrentTime` demo tool.
+
+## Try it with curl
+
+The `scripts/` directory holds a small collection of `curl` scripts (`jq` is used to format the output when installed):
+
+```
+bin/uzzo-mcp --server.port=8990       # in the package directory
+scripts/roundtrip.sh                  # initialize, list the tools, call GetCurrentTime
+```
+
+or one step at a time: `scripts/initialize.sh`, `scripts/list-tools.sh`, `scripts/call-tool.sh <tool> [json arguments]`. The endpoint is `UZZO_MCP_URL` (default `http://localhost:8990/mcp`). For now `GetCurrentTime` reads the time from the internet, since the sandbox that blocks it is not in place yet.

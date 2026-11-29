@@ -9,6 +9,16 @@
 
     <includeBaseDirectory>false</includeBaseDirectory>
 
+    <files>
+        <!-- the demo tool jar, built by the demo-tools assembly -->
+        <file>
+            <source>target/${project.artifactId}-${project.version}-demo-tools.jar</source>
+            <outputDirectory>tools</outputDirectory>
+            <destName>demo-tools.jar</destName>
+            <fileMode>0644</fileMode>
+        </file>
+    </files>
+
     <fileSets>
         <!-- launcher scripts: not filtered, so shell ${...} expressions stay untouched -->
         <fileSet>
