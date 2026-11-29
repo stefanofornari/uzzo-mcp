@@ -12,10 +12,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.sun.net.httpserver.HttpServer;
 import com.uzzomcp.server.tools.TestToolJars;
 import com.uzzomcp.server.tools.ToolJarLoader;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
 
 import static org.assertj.core.api.BDDAssertions.then;
@@ -41,9 +46,13 @@ class SandboxSecurityManagerTest {
 
     private HttpServer service;
     private final AtomicInteger requests = new AtomicInteger();
+    private final ListAppender<ILoggingEvent> log = new ListAppender<>();
+    private final Logger managerLog = (Logger) LoggerFactory.getLogger(SandboxSecurityManager.class);
 
     @BeforeEach
     void install() throws IOException {
+        log.start();
+        managerLog.addAppender(log);
         new SandboxInstaller().install();
 
         // a service on this machine, started by server code: it must receive nothing from tools
@@ -62,6 +71,7 @@ class SandboxSecurityManagerTest {
 
     @AfterEach
     void uninstall() {
+        managerLog.detachAppender(log);
         service.stop(0);
         System.clearProperty(PORT);
         System.clearProperty(URL);
@@ -157,6 +167,48 @@ class SandboxSecurityManagerTest {
         ToolCallback tool = tool("HarmlessTool", "return String.valueOf(6 * 7) + System.getProperty(\"user.dir\").isEmpty();");
 
         then(tool.call("{}")).isEqualTo("42false");
+    }
+
+    // ------------------------------------------- logging of denials (US-000008)
+
+    @Test
+    void denied_connection_is_logged_at_warn_with_the_permission_and_the_jar() throws Exception {
+        ToolCallback tool = tool("LoggedConnectTool", """
+            try (java.net.Socket s = new java.net.Socket("localhost", Integer.getInteger("uzzo.test.port"))) {
+                return "connected";
+            }
+            """);
+
+        thenThrownBy(() -> tool.call("{}")).hasRootCauseInstanceOf(SecurityException.class);
+
+        then(log.list).isNotEmpty().allSatisfy(event -> {
+            then(event.getLevel()).isEqualTo(Level.WARN);
+            then(event.getFormattedMessage()).contains("SocketPermission").contains("LoggedConnectTool.jar");
+        });
+    }
+
+    @Test
+    void the_exception_does_not_hold_the_logged_details() throws Exception {
+        ToolCallback tool = tool("QuietTool", """
+            try (java.net.Socket s = new java.net.Socket("localhost", Integer.getInteger("uzzo.test.port"))) {
+                return "connected";
+            }
+            """);
+
+        thenThrownBy(() -> tool.call("{}"))
+            .hasRootCauseInstanceOf(SecurityException.class)
+            .rootCause().message().doesNotContain("SocketPermission").doesNotContain("QuietTool.jar");
+    }
+
+    @Test
+    void server_operations_and_allowed_tool_operations_are_not_logged() throws Exception {
+        try (ServerSocket listener = new ServerSocket(0);
+             Socket client = new Socket("localhost", listener.getLocalPort())) {
+            then(client.isConnected()).isTrue();
+        }
+        then(tool("QuietHarmlessTool", "return \"fine\";").call("{}")).isEqualTo("fine");
+
+        then(log.list).isEmpty();
     }
 
     // --------------------------------------------------------------- helpers
