@@ -1,7 +1,7 @@
 # Notes — sandbox/US-000006
 
 ## Verification status
-The JUnit tests could not be run here (no Maven Central). The rules were run on the real JDK 21 with a tool jar built apart (loaded by `ToolClassLoader`, the manager installed) and the real `GetPublicAddress` class: a socket connection, a listener, name resolution, `java.net.http.HttpClient`, `URL.openStream`, a thread started by the tool and a lambda in the tool were all denied with `SecurityException`; a harmless tool returned its value; the local address service received 0 requests. Not checked: the JUnit/AssertJ code and the Spring server. The story stays `WIP` until `mvn clean test` passes and the roundtrip shows `GetPublicAddress` denied.
+Verified by the user: `mvn clean test` passes and the roundtrip shows `GetPublicAddress` rejected.
 
 ## Decisions
 - Denied permissions for tool code: every `SocketPermission` (connect, resolve, listen, accept), every `URLPermission` and `NetPermission("accessUnixDomainSocket")`. `java.net.http.HttpClient` checks `URLPermission` in the calling thread and then connects from its own thread, where no tool class is on the stack, so the URL permission is what stops it.
