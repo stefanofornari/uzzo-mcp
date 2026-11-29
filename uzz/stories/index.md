@@ -35,8 +35,8 @@
 | id | title | status |
 |----|-------|--------|
 | sandbox/US-000004 | Install the SecurityManager at Startup | DONE |
-| sandbox/US-000005 | Leave Server Classes Unrestricted | DONE |
-| sandbox/US-000006 | Deny Network Access to Tool Code | DONE |
+| sandbox/US-000005 | Run Every Tool Under the Sandbox | DONE |
+| sandbox/US-000006 | Deny Tools Network Access | DONE |
 | sandbox/US-000008 | Log Denied Operations on the Server | CLOSED |
 
 ## discovery
