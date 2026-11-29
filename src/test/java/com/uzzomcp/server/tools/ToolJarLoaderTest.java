@@ -93,7 +93,7 @@ class ToolJarLoaderTest {
     }
 
     @Test
-    void tool_failure_is_reported_with_the_original_message() throws IOException {
+    void tool_failure_is_reported_with_a_generic_message_and_keeps_the_cause() throws IOException {
         TestToolJars.create(tools, "fail.jar", "FailTool", """
             import dev.langchain4j.agent.tool.Tool;
             public class FailTool {
@@ -106,6 +106,7 @@ class ToolJarLoaderTest {
 
         org.assertj.core.api.BDDAssertions.thenThrownBy(() -> tool.call("{}"))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessage("boom");
+            .hasMessage("Tool Fail: execution failed")
+            .hasRootCauseMessage("boom");
     }
 }

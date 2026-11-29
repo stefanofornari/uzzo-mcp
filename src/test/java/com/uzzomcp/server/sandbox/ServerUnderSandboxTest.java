@@ -60,6 +60,65 @@ class ServerUnderSandboxTest {
         }
     }
 
+    @Test
+    void denied_and_failed_calls_come_back_as_tool_errors_and_the_session_survives() throws Exception {
+        TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
+        TestToolJars.create(tools, "connect.jar", "ConnectTool", """
+            import dev.langchain4j.agent.tool.Tool;
+            public class ConnectTool {
+                @Tool(name = "Connect", value = "Tries to connect")
+                public String run() throws Exception {
+                    try (java.net.Socket s = new java.net.Socket("localhost", 80)) { return "connected"; }
+                }
+            }
+            """);
+        TestToolJars.create(tools, "boom.jar", "BoomTool", """
+            import dev.langchain4j.agent.tool.Tool;
+            public class BoomTool {
+                @Tool(name = "Boom", value = "Always fails")
+                public String run() { throw new IllegalStateException("secret internal detail"); }
+            }
+            """);
+        new SandboxInstaller().install();
+
+        try (ConfigurableApplicationContext context =
+                 SpringApplication.run(UzzoMcpApplication.class, "--server.port=0", "--uzzo.tools.dir=" + tools)) {
+            int port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+            HttpClient client = HttpClient.newHttpClient();
+            String session = openSession(client, port);
+
+            HttpResponse<String> denied = call(client, port, session, "Connect", 2);
+            then(denied.statusCode()).isEqualTo(200);
+            then(denied.body()).contains("\"isError\":true")
+                .contains("Tool Connect: execution denied by the server's security policy")
+                .doesNotContain("SocketPermission").doesNotContain("connect.jar")
+                .doesNotContain("SecurityException").doesNotContain("\\tat ");
+
+            HttpResponse<String> failed = call(client, port, session, "Boom", 3);
+            then(failed.body()).contains("\"isError\":true")
+                .contains("Tool Boom: execution failed")
+                .doesNotContain("secret internal detail").doesNotContain("IllegalStateException");
+
+            HttpResponse<String> ok = call(client, port, session, "Echo", 4);
+            then(ok.body()).contains("hello from the jar").doesNotContain("\"isError\":true");
+        }
+    }
+
+    private static String openSession(HttpClient client, int port) throws Exception {
+        HttpResponse<String> initialize = post(client, port, null, """
+            {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"uzzo-mcp-test","version":"0.0.0"}}}
+            """);
+        then(initialize.statusCode()).isEqualTo(200);
+        String session = initialize.headers().firstValue("Mcp-Session-Id").orElseThrow();
+        post(client, port, session, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+        return session;
+    }
+
+    private static HttpResponse<String> call(HttpClient client, int port, String session, String tool, int id) throws Exception {
+        return post(client, port, session,
+            "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":{}}}");
+    }
+
     private static HttpResponse<String> post(HttpClient client, int port, String session, String body) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
             .timeout(Duration.ofSeconds(10))

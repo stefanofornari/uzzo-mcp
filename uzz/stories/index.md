@@ -9,7 +9,7 @@
 | id | title | status |
 |----|-------|--------|
 | transport/US-000001 | Connect to the MCP Server over Streamable HTTP | DONE |
-| transport/US-000007 | Report Tool Failures as MCP Tool Errors | TODO |
+| transport/US-000007 | Report Tool Failures as MCP Tool Errors | WIP |
 | transport/US-000010 | Choose the Server Port or Get a Random One | DONE |
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
@@ -20,7 +20,7 @@
 | id | title | status |
 |----|-------|--------|
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
-| server/US-000020 | Log Every Tool Call with its Outcome | TODO |
+| server/US-000020 | Log Every Tool Call with its Outcome | WIP |
 
 ## tools
 

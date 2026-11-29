@@ -36,17 +36,48 @@ final class JarToolCallback implements ToolCallback {
         return definition;
     }
 
+    /**
+     * Calls the tool and logs the call. A denied or failed call throws an exception whose
+     * message is safe for the client (Spring AI MCP sends it as a tool error): it names
+     * the tool and holds no reason, no stack trace and no path. The cause, kept on the
+     * exception, and the reason go to the log only.
+     */
     @Override
     public String call(String toolInput) {
+        String name = definition.name();
+        long start = System.nanoTime();
+        ToolCallLogger.started(name);
+
         try {
             Object result = method.invoke(instance);
+            ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
-            throw new IllegalStateException(cause.getMessage(), cause);
+            throw failure(name, start, cause);
         } catch (IllegalAccessException e) {
-            throw new IllegalStateException("Tool " + definition.name() + " is not accessible", e);
+            throw failure(name, start, e);
         }
+    }
+
+    private static IllegalStateException failure(String name, long start, Throwable cause) {
+        SecurityException denial = denialIn(cause);
+        if (denial != null) {
+            ToolCallLogger.finished(name, ToolCallLogger.Status.DENIED, start, denial.getMessage());
+            return new IllegalStateException("Tool " + name + ": execution denied by the server's security policy", cause);
+        }
+        ToolCallLogger.finished(name, ToolCallLogger.Status.FAILED, start, cause.getClass().getName() + ": " + cause.getMessage());
+        return new IllegalStateException("Tool " + name + ": execution failed", cause);
+    }
+
+    /** A tool may wrap the denial in its own exception, so the whole cause chain is searched. */
+    private static SecurityException denialIn(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof SecurityException denial) {
+                return denial;
+            }
+        }
+        return null;
     }
 
     /** The class the tool comes from; its code source is the tool jar. */

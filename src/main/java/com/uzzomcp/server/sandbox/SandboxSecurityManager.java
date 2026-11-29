@@ -31,8 +31,9 @@ public final class SandboxSecurityManager extends SecurityManager {
     public void checkPermission(Permission permission) {
         // the cheap test comes first: most checks (properties, files, ...) never walk the stack
         if (isNetwork(permission) && toolCodeIsOnTheStack()) {
-            // generic on purpose: the client must not learn the details
-            throw new SecurityException("Execution denied by the server's security policy");
+            // the message is the reason logged by the tool call log (server/US-000020);
+            // the client gets a generic message from the tool callback (transport/US-000007)
+            throw new SecurityException("Denied " + permission);
         }
     }
 
