@@ -14,7 +14,12 @@
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | TODO |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | TODO |
 | transport/US-000018 | Start the Server from a Distribution Package | WIP |
-| transport/US-000019 | Start the Server with a Documented Command Line | TODO |
+
+## server
+
+| id | title | status |
+|----|-------|--------|
+| server/US-000019 | Start the Server with a Documented Command Line | TODO |
 
 ## tools
 
