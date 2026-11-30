@@ -80,9 +80,6 @@ public final class ServerDiscovery {
             jmdns.addServiceListener(SERVICE_TYPE, listener);
             try {
                 Thread.sleep(millis);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new DiscoveryException("Discovery was interrupted", e);
 
                 // a server seen but not yet resolved gets one last, short chance to answer
                 for (String name : seen) {
@@ -93,6 +90,9 @@ public final class ServerDiscovery {
                         }
                     }
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new DiscoveryException("Discovery was interrupted", e);
             } finally {
                 jmdns.removeServiceListener(SERVICE_TYPE, listener);
             }
