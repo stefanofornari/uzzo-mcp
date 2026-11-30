@@ -121,6 +121,7 @@ class ServerToolProviderTest {
 
         try (RunningServer first = RunningServer.start(one, "Echo");
              RunningServer second = RunningServer.start(two, "Other")) {
+            MulticastNetwork.awaitAdvertised(first.port(), second.port());
             DiscoveredServer chosen = ServerDiscovery.discover(Duration.ofSeconds(3)).stream()
                 .filter(s -> s.port() == second.port()).findFirst().orElseThrow();
             CallingModel model = new CallingModel("Other");

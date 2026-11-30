@@ -64,10 +64,13 @@ class McpClientsTest {
     void client_from_a_discovered_server_is_connected() throws Exception {
         assumeTrue(MulticastNetwork.available(), "no multicast-capable network interface");
 
-        try (RunningServer server = RunningServer.start(one, "Echo");
-             McpClient client = McpClients.connectToDiscovered(Duration.ofSeconds(3))) {
+        try (RunningServer server = RunningServer.start(one, "Echo")) {
+            MulticastNetwork.awaitAdvertised(server.port());
 
-            then(client.listTools()).isNotNull(); // some server was found and answers
+            try (McpClient client = McpClients.connectToDiscovered(Duration.ofSeconds(3))) {
+
+                then(client.listTools()).isNotNull(); // some server was found and answers
+            }
         }
     }
 
@@ -77,6 +80,7 @@ class McpClientsTest {
 
         try (RunningServer first = RunningServer.start(one, "Echo");
              RunningServer second = RunningServer.start(two, "Other")) {
+            MulticastNetwork.awaitAdvertised(first.port(), second.port());
 
             List<DiscoveredServer> found = ServerDiscovery.discover(Duration.ofSeconds(3));
             DiscoveredServer chosen = found.stream().filter(s -> s.port() == second.port()).findFirst().orElseThrow();

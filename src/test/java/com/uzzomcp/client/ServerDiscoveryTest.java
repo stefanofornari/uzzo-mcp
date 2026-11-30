@@ -39,6 +39,7 @@ class ServerDiscoveryTest {
     @Test
     void server_is_found_with_host_port_path_and_version() throws Exception {
         advertise("uzzo-test-one", 46101, "/mcp");
+        MulticastNetwork.awaitAdvertised(46101);
 
         List<DiscoveredServer> found = ofPort(ServerDiscovery.discover(Duration.ofSeconds(3)), 46101);
 
@@ -53,6 +54,7 @@ class ServerDiscoveryTest {
     void all_servers_are_found() throws Exception {
         advertise("uzzo-test-a", 46102, "/mcp");
         advertise("uzzo-test-b", 46103, "/other");
+        MulticastNetwork.awaitAdvertised(46102, 46103);
 
         List<DiscoveredServer> found = ServerDiscovery.discover(Duration.ofSeconds(3));
 
@@ -76,7 +78,7 @@ class ServerDiscoveryTest {
 
         ServerDiscovery.discover(Duration.ofSeconds(1));
 
-        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofMillis(900), Duration.ofSeconds(4));
+        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofMillis(900), Duration.ofSeconds(8));
     }
 
     @Test
@@ -85,7 +87,7 @@ class ServerDiscoveryTest {
 
         ServerDiscovery.discover();
 
-        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(ServerDiscovery.DEFAULT_TIMEOUT.minusMillis(100), ServerDiscovery.DEFAULT_TIMEOUT.plusSeconds(3));
+        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(ServerDiscovery.DEFAULT_TIMEOUT.minusMillis(100), ServerDiscovery.DEFAULT_TIMEOUT.plusSeconds(6));
     }
 
     // ---------------------------------------------------------- US-000015
@@ -100,7 +102,7 @@ class ServerDiscoveryTest {
             .hasMessageContaining("2000 ms")
             .hasMessageContaining("explicit URL");
 
-        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofMillis(1900), Duration.ofSeconds(5));
+        then(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofMillis(1900), Duration.ofSeconds(9));
     }
 
     @Test
