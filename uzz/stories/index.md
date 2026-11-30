@@ -46,8 +46,8 @@
 | discovery/US-000013 | Ship the Client Library as a Separate Jar | WIP |
 | discovery/US-000014 | Discover Servers on the Local Network | WIP |
 | discovery/US-000015 | Fail Clearly when No Server Is Found | WIP |
-| discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | TODO |
-| discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | TODO |
+| discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | WIP |
+| discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | WIP |
 
 ### Keywords
 - stories

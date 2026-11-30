@@ -7,6 +7,7 @@ classpath together with its dependencies, which the jar does not carry:
 | Dependency | Used for |
 |------------|----------|
 | `org.jmdns:jmdns:${jmdns.version}` | finding servers on the local network (mDNS/DNS-SD) |
+| `dev.langchain4j:langchain4j-mcp:${langchain4j-mcp.version}` | the MCP client and the tools for LangChain4j (it brings `langchain4j`) |
 
 Finding servers:
 
@@ -14,6 +15,28 @@ Finding servers:
 List<DiscoveredServer> servers = ServerDiscovery.discover();                    // may be empty
 List<DiscoveredServer> atLeastOne = ServerDiscovery.discoverAtLeastOne(Duration.ofSeconds(2)); // throws ServerNotFoundException
 ```
+
+An MCP client, for a discovered server or for a URL (closing it is up to you):
+
+```java
+McpClient first  = McpClients.connectToDiscovered();                          // the first server found
+McpClient chosen = McpClients.connect(ServerDiscovery.discover().get(1));      // another one
+McpClient byUrl  = McpClients.connect("http://localhost:8990/mcp");            // no discovery
+```
+
+The tools of a server in a LangChain4j service (you keep the model, the memory and the service):
+
+```java
+try (ServerToolProvider tools = ServerToolProvider.discover()) {   // or .of(server) / .of("http://...")
+    Assistant assistant = AiServices.builder(Assistant.class)
+        .chatModel(model)
+        .toolProvider(tools)
+        .build();
+}
+```
+
+There is no reconnection: when the server is gone, a tool call fails with an error naming the
+endpoint, which LangChain4j hands to the model as a tool error; build a new provider (it discovers again).
 
 Discovery uses multicast, which stays within the local network segment and is often blocked
 in containers, some VPNs and guest networks. There, connect with an explicit URL.

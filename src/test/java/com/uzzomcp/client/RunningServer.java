@@ -1,0 +1,65 @@
+package com.uzzomcp.client;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+import com.uzzomcp.server.UzzoMcpApplication;
+import com.uzzomcp.server.tools.TestToolJars;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+/** A real server, on a random port, with the tool jars it is given; stopped by {@link #close()}. */
+final class RunningServer implements AutoCloseable {
+
+    private final ConfigurableApplicationContext context;
+    private final int port;
+
+    private RunningServer(ConfigurableApplicationContext context) {
+        this.context = context;
+        this.port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+    }
+
+    /** Starts a server whose tools directory holds a tool {@code toolName} returning {@code text}, for each given tool. */
+    static RunningServer start(Path toolsDir, String... toolNames) throws IOException {
+        for (String toolName : toolNames) {
+            String className = toolName + "Tool";
+            TestToolJars.create(toolsDir, toolName + ".jar", className, source(className, toolName));
+        }
+        return new RunningServer(SpringApplication.run(UzzoMcpApplication.class,
+            "--server.port=0", "--uzzo.tools.dir=" + toolsDir));
+    }
+
+    int port() {
+        return port;
+    }
+
+    String url() {
+        return "http://localhost:" + port + "/mcp";
+    }
+
+    boolean running() {
+        return context.isActive();
+    }
+
+    @Override
+    public void close() {
+        context.close();
+    }
+
+    /**
+     * Tool {@code Echo} returns "hello from the jar"; {@code Boom} always fails; any other
+     * name returns "I am NAME".
+     */
+    private static String source(String className, String toolName) {
+        String body = switch (toolName) {
+            case "Echo" -> "return \"hello from the jar\";";
+            case "Boom" -> "throw new IllegalStateException(\"secret internal detail\");";
+            default -> "return \"I am " + toolName + "\";";
+        };
+        return "import dev.langchain4j.agent.tool.Tool;\n"
+            + "public class " + className + " {\n"
+            + "    @Tool(name = \"" + toolName + "\", value = \"test tool\")\n"
+            + "    public String run() { " + body + " }\n"
+            + "}\n";
+    }
+}

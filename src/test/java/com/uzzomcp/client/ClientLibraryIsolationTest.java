@@ -9,8 +9,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Stream;
 
-import javax.jmdns.JmDNS;
-
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.BDDAssertions.then;
@@ -24,9 +22,8 @@ class ClientLibraryIsolationTest {
     @Test
     void client_classes_load_without_spring_and_without_server_classes() throws Exception {
         Path classes = Paths.get(DiscoveredServer.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        URL jmdns = JmDNS.class.getProtectionDomain().getCodeSource().getLocation();
 
-        try (URLClassLoader loader = new RestrictedLoader(new URL[] {classes.toUri().toURL(), jmdns})) {
+        try (URLClassLoader loader = new RestrictedLoader(new URL[] {classes.toUri().toURL()})) {
             List<String> names = clientClassNames(classes);
 
             then(names).contains("com.uzzomcp.client.ServerDiscovery", "com.uzzomcp.client.DiscoveredServer");
@@ -58,11 +55,14 @@ class ClientLibraryIsolationTest {
         }
     }
 
-    /** Defines the client classes itself and refuses Spring, server, demo and LangChain4j-server-side classes. */
+    /**
+     * Defines the client classes itself (child first), takes JmDNS and LangChain4j from the
+     * test class path, and refuses every Spring, server and demo class.
+     */
     private static final class RestrictedLoader extends URLClassLoader {
 
         RestrictedLoader(URL[] urls) {
-            super(urls, ClassLoader.getPlatformClassLoader());
+            super(urls, ClientLibraryIsolationTest.class.getClassLoader());
         }
 
         @Override
@@ -71,6 +71,12 @@ class ClientLibraryIsolationTest {
                 || name.startsWith("com.uzzomcp.server.")
                 || name.startsWith("com.uzzomcp.demo.")) {
                 throw new ClassNotFoundException(name);
+            }
+            if (name.startsWith("com.uzzomcp.client.")) {
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> type = findLoadedClass(name);
+                    return type != null ? type : findClass(name);
+                }
             }
             return super.loadClass(name, resolve);
         }
