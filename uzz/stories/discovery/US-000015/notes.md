@@ -1,7 +1,7 @@
 # Notes — discovery/US-000015
 
 ## Verification status
-Not run (no Maven Central here). Tests: `InvalidTimeoutTest` (no network), `ServerDiscoveryTest` (skipped without multicast).
+Verified by the user: the whole suite passes (the multicast tests ran on a machine with multicast).
 
 ## Decisions
 - `ServerDiscovery.discover` returns an empty list when nothing answers; `discoverAtLeastOne` throws `ServerNotFoundException` (a `DiscoveryException`). Both exceptions are unchecked.

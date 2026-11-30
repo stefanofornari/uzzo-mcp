@@ -1,7 +1,7 @@
 # Notes — discovery/US-000017
 
 ## Verification status
-Not run (no Maven Central here). From the LangChain4j 1.10.0 source: the default execution error handler gives the model the message of the exception, or of its cause when it has one. So `ServerUnavailableException` has no cause on purpose. Tests: `ServerToolProviderTest`, with a fake `ChatModel` that requests one tool call and repeats the result (no real LLM).
+Verified by the user: the whole suite passes (the multicast tests ran on a machine with multicast).
 
 ## Decisions
 - `ServerToolProvider` implements `ToolProvider` and `AutoCloseable`, delegating to LangChain4j's `McpToolProvider`; a wrapper on each tool executor turns a transport failure (`ToolExecutionException`) into the error naming the endpoint. Tool errors returned by the server are results, not exceptions, so they pass through untouched.

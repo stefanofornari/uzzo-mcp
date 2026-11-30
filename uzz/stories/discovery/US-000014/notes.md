@@ -1,7 +1,7 @@
 # Notes — discovery/US-000014
 
 ## Verification status
-Not run (no Maven Central here, and the sandbox has no multicast). The JmDNS listener API was read from its source on GitHub. Tests: `ServerDiscoveryTest`, `DiscoveredServerTest` (skipped without multicast, except the latter).
+Verified by the user: the whole suite passes (the multicast tests ran on a machine with multicast).
 
 ## Decisions
 - Resolution follows what JmDNS's own `list()` collector does: a service added with data is taken at once, otherwise it is requested with `requestServiceInfo(type, name, true)` (persistent) so that the answer reaches `serviceResolved`; services still unresolved when the timeout ends get one 1-second `getServiceInfo`. The first version asked non-persistently and found nothing.
