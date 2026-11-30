@@ -1,10 +1,7 @@
 # Notes — discovery/US-000013
 
 ## Verification status
-Not run (no Maven Central here). To run: `mvn clean test` (`ClientLibraryIsolationTest`), then `mvn clean package` and check by hand:
-- `unzip -l target/uzzo-mcp-server-*-client.jar` lists only `com/uzzomcp/client/**`;
-- the repackaged server jar (`unzip -l target/uzzo-mcp-server-*.jar | grep com/uzzomcp/client`) lists none;
-- the package has `client/uzzo-mcp-client-<version>.jar` and `docs/client-library.md`.
+Verified by the user: the isolation test passes and the built client jar was checked by hand.
 
 ## Decisions
 - The client jar is a third Assembly output (`make-client`, descriptor `client.xml`), like `demo-tools.jar`; the server jar excludes `com/uzzomcp/client/**` in the jar plugin, so client classes are in no other jar.

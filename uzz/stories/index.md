@@ -43,7 +43,7 @@
 
 | id | title | status |
 |----|-------|--------|
-| discovery/US-000013 | Ship the Client Library as a Separate Jar | WIP |
+| discovery/US-000013 | Ship the Client Library as a Separate Jar | DONE |
 | discovery/US-000014 | Discover Servers on the Local Network | DONE |
 | discovery/US-000015 | Fail Clearly when No Server Is Found | DONE |
 | discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | DONE |
