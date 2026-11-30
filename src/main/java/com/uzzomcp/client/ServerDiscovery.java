@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import javax.jmdns.JmDNS;
@@ -50,15 +51,24 @@ public final class ServerDiscovery {
         long millis = millis(timeout);
 
         Map<String, ServiceInfo> found = new ConcurrentHashMap<>();
+        Set<String> seen = ConcurrentHashMap.newKeySet();
         try (JmDNS jmdns = JmDNS.create()) {
             ServiceListener listener = new ServiceListener() {
                 @Override
                 public void serviceAdded(ServiceEvent event) {
-                    jmdns.requestServiceInfo(event.getType(), event.getName());
+                    seen.add(event.getName());
+                    ServiceInfo info = event.getInfo();
+                    if (info != null && info.hasData()) {
+                        found.put(event.getName(), info);
+                    } else {
+                        // persistent: the answer is delivered to serviceResolved (as JmDNS's own collector does)
+                        jmdns.requestServiceInfo(event.getType(), event.getName(), true);
+                    }
                 }
 
                 @Override
                 public void serviceRemoved(ServiceEvent event) {
+                    seen.remove(event.getName());
                     found.remove(event.getName());
                 }
 
@@ -73,6 +83,16 @@ public final class ServerDiscovery {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new DiscoveryException("Discovery was interrupted", e);
+
+                // a server seen but not yet resolved gets one last, short chance to answer
+                for (String name : seen) {
+                    if (!found.containsKey(name)) {
+                        ServiceInfo info = jmdns.getServiceInfo(SERVICE_TYPE, name, 1000);
+                        if (info != null && info.hasData()) {
+                            found.put(name, info);
+                        }
+                    }
+                }
             } finally {
                 jmdns.removeServiceListener(SERVICE_TYPE, listener);
             }
