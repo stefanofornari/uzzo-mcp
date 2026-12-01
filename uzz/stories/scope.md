@@ -64,6 +64,7 @@ Functional domains:
 * Windows launcher scripts, an installer or a container image for the distribution package
 * Splitting the project into several Maven modules (the client library is a second assembly of the single module)
 * Persistent configuration repository for the allowed roots (most likely a database) and the API to manage it: to be scoped separately
+* Logging from tools (parked): logging is configured in the server, which opens a given directory to the tools for it; to be scoped once we have settled how resources are opened to tools
 * A `uzzo-tools-unit` jar for tool developers (parked): the `DotEnv` (from `lazyjava-core`) interface or a dummy of it, to unit-test tools and to specify what a tool may use; to be scoped later together with the tool annotation contract
 * Network access, external process execution (`exec`), or database access for tools in v1
 * Tools with parameters (the tool annotation contract is deferred; for now only parameterless tools are registered)
