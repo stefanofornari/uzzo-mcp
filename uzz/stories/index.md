@@ -21,6 +21,7 @@
 |----|-------|--------|
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
 | server/US-000020 | Log Every Tool Call with its Outcome | DONE |
+| server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | TODO |
 
 ## tools
 
@@ -29,6 +30,8 @@
 | tools/US-000002 | Load Tools from Jars in the Tools Directory | DONE |
 | tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
 | tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
+| tools/US-000026 | Register an Agent and Request Grants | TODO |
+| tools/US-000028 | Give Tools Their Configuration through DotEnv | TODO |
 
 ## sandbox
 
@@ -38,6 +41,11 @@
 | sandbox/US-000005 | Run Every Tool Under the Sandbox | DONE |
 | sandbox/US-000006 | Deny Tools Network Access | DONE |
 | sandbox/US-000008 | Log Denied Operations on the Server | CLOSED |
+| sandbox/US-000021 | Deny Tools Everything that Is Not Granted | TODO |
+| sandbox/US-000022 | Trace Every Restricted Operation to the Agent Session and the Call | TODO |
+| sandbox/US-000023 | Limit the Lifetime of Every Grant | TODO |
+| sandbox/US-000024 | Grant Tools Access to Directories | TODO |
+| sandbox/US-000025 | Grant Tools Access to the Internet over http and https | TODO |
 
 ## discovery
 
