@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.uzzomcp.MdnsTestSupport;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
@@ -122,7 +123,7 @@ class ServerToolProviderTest {
         try (RunningServer first = RunningServer.start(one, "Echo");
              RunningServer second = RunningServer.start(two, "Other")) {
             MulticastNetwork.awaitAdvertised(first.port(), second.port());
-            DiscoveredServer chosen = ServerDiscovery.discover(Duration.ofSeconds(3)).stream()
+            DiscoveredServer chosen = ServerDiscovery.discover(Duration.ofSeconds(3), MdnsTestSupport.LOOPBACK).stream()
                 .filter(s -> s.port() == second.port()).findFirst().orElseThrow();
             CallingModel model = new CallingModel("Other");
 

@@ -3,9 +3,10 @@ package com.uzzomcp.client;
 import java.io.IOException;
 import java.nio.file.Path;
 
+import com.uzzomcp.server.advertisement.LoopbackAdvertisementTestConfiguration;
 import com.uzzomcp.server.UzzoMcpApplication;
 import com.uzzomcp.server.tools.TestToolJars;
-import org.springframework.boot.SpringApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /** A real server, on a random port, with the tool jars it is given; stopped by {@link #close()}. */
@@ -25,8 +26,8 @@ final class RunningServer implements AutoCloseable {
             String className = toolName + "Tool";
             TestToolJars.create(toolsDir, toolName + ".jar", className, source(className, toolName));
         }
-        return new RunningServer(SpringApplication.run(UzzoMcpApplication.class,
-            "--server.port=0", "--uzzo.tools.dir=" + toolsDir));
+        return new RunningServer(new SpringApplicationBuilder(UzzoMcpApplication.class, LoopbackAdvertisementTestConfiguration.class)
+            .run("--server.port=0", "--uzzo.tools.dir=" + toolsDir));
     }
 
     int port() {

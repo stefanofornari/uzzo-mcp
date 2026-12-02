@@ -2,6 +2,7 @@ package com.uzzomcp.client;
 
 import java.io.IOException;
 import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,11 +49,19 @@ public final class ServerDiscovery {
      * @throws DiscoveryException       if the network cannot be browsed
      */
     public static List<DiscoveredServer> discover(Duration timeout) {
+        return discover(timeout, JmDNS::create);
+    }
+
+    static List<DiscoveredServer> discover(Duration timeout, InetAddress address) {
+        return discover(timeout, () -> JmDNS.create(address));
+    }
+
+    private static List<DiscoveredServer> discover(Duration timeout, JmDnsCreator creator) {
         long millis = millis(timeout);
 
         Map<String, ServiceInfo> found = new ConcurrentHashMap<>();
         Set<String> seen = ConcurrentHashMap.newKeySet();
-        try (JmDNS jmdns = JmDNS.create()) {
+        try (JmDNS jmdns = creator.create()) {
             ServiceListener listener = new ServiceListener() {
                 @Override
                 public void serviceAdded(ServiceEvent event) {
@@ -115,6 +124,15 @@ public final class ServerDiscovery {
      */
     public static List<DiscoveredServer> discoverAtLeastOne(Duration timeout) {
         List<DiscoveredServer> servers = discover(timeout);
+        return requireAtLeastOne(servers, timeout);
+    }
+
+    static List<DiscoveredServer> discoverAtLeastOne(Duration timeout, InetAddress address) {
+        List<DiscoveredServer> servers = discover(timeout, address);
+        return requireAtLeastOne(servers, timeout);
+    }
+
+    private static List<DiscoveredServer> requireAtLeastOne(List<DiscoveredServer> servers, Duration timeout) {
         if (servers.isEmpty()) {
             throw new ServerNotFoundException("No " + SERVICE_TYPE + " server answered within " + timeout.toMillis()
                 + " ms. Multicast may be blocked on this network; connect with an explicit URL instead.");
@@ -156,5 +174,10 @@ public final class ServerDiscovery {
             return addresses[0];
         }
         return info.getServer();
+    }
+
+    @FunctionalInterface
+    private interface JmDnsCreator {
+        JmDNS create() throws IOException;
     }
 }

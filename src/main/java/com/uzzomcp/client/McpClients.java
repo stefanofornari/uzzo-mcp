@@ -1,5 +1,6 @@
 package com.uzzomcp.client;
 
+import java.net.InetAddress;
 import java.net.URI;
 import java.time.Duration;
 
@@ -36,6 +37,10 @@ public final class McpClients {
      */
     public static McpClient connectToDiscovered(Duration timeout) {
         return connect(ServerDiscovery.discoverAtLeastOne(timeout).get(0));
+    }
+
+    static McpClient connectToDiscovered(Duration timeout, InetAddress address) {
+        return connect(ServerDiscovery.discoverAtLeastOne(timeout, address).get(0));
     }
 
     /** A client for {@code server}. */

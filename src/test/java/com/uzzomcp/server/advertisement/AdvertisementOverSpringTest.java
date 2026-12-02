@@ -4,11 +4,12 @@ import java.net.ServerSocket;
 import javax.jmdns.JmDNS;
 import javax.jmdns.ServiceInfo;
 
+import com.uzzomcp.MdnsTestSupport;
 import com.uzzomcp.server.UzzoMcpApplication;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.SpringApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import static org.assertj.core.api.BDDAssertions.then;
@@ -25,7 +26,7 @@ class AdvertisementOverSpringTest {
     @BeforeEach
     void startClient() throws Exception {
         assumeTrue(Network.hasMulticast(), "no multicast-capable network interface");
-        client = JmDNS.create();
+        client = MdnsTestSupport.create();
     }
 
     @AfterEach
@@ -43,6 +44,8 @@ class AdvertisementOverSpringTest {
 
             ServiceInfo[] found = Network.waitForPort(client, port, 1, 10);
             then(found).hasSize(1);
+            then(found[0].getInet4Addresses()).hasSize(1);
+            then(found[0].getInet4Addresses()[0].getHostAddress()).isEqualTo("127.0.0.1");
             then(found[0].getPropertyString("path")).isEqualTo("/mcp");
             then(found[0].getPropertyString("version")).isNotBlank();
         }
@@ -60,7 +63,8 @@ class AdvertisementOverSpringTest {
     }
 
     private static ConfigurableApplicationContext run(String portOption) {
-        return SpringApplication.run(UzzoMcpApplication.class, portOption, "--uzzo.tools.dir=target/no-such-tools-dir");
+        return new SpringApplicationBuilder(UzzoMcpApplication.class, LoopbackAdvertisementTestConfiguration.class)
+            .run(portOption, "--uzzo.tools.dir=target/no-such-tools-dir");
     }
 
     private static int freePort() throws Exception {

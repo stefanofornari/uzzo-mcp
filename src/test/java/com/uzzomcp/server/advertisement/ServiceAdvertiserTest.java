@@ -3,6 +3,7 @@ package com.uzzomcp.server.advertisement;
 import javax.jmdns.JmDNS;
 import javax.jmdns.ServiceInfo;
 
+import com.uzzomcp.MdnsTestSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class ServiceAdvertiserTest {
     @BeforeEach
     void startClient() throws Exception {
         assumeTrue(Network.hasMulticast(), "no multicast-capable network interface");
-        client = JmDNS.create();
+        client = MdnsTestSupport.create();
     }
 
     @AfterEach
@@ -41,21 +42,23 @@ class ServiceAdvertiserTest {
 
     @Test
     void server_is_announced_with_its_port_and_the_endpoint_path_and_version() throws Exception {
-        first = new ServiceAdvertiser("/mcp", "1.2.3", JmDNS::create);
+        first = new ServiceAdvertiser("/mcp", "1.2.3", MdnsTestSupport::create);
 
         first.advertise(45871);
 
         ServiceInfo[] found = Network.waitForPort(client, 45871, 1, 10);
         then(found).hasSize(1);
         then(found[0].getName()).startsWith("uzzo-mcp-server");
+        then(found[0].getInet4Addresses()).hasSize(1);
+        then(found[0].getInet4Addresses()[0].getHostAddress()).isEqualTo("127.0.0.1");
         then(found[0].getPropertyString("path")).isEqualTo("/mcp");
         then(found[0].getPropertyString("version")).isEqualTo("1.2.3");
     }
 
     @Test
     void two_servers_are_announced_with_different_names_and_ports() throws Exception {
-        first = new ServiceAdvertiser("/mcp", "1.0.0", JmDNS::create);
-        second = new ServiceAdvertiser("/mcp", "1.0.0", JmDNS::create);
+        first = new ServiceAdvertiser("/mcp", "1.0.0", MdnsTestSupport::create);
+        second = new ServiceAdvertiser("/mcp", "1.0.0", MdnsTestSupport::create);
 
         first.advertise(45872);
         second.advertise(45873);
@@ -69,7 +72,7 @@ class ServiceAdvertiserTest {
 
     @Test
     void announcement_is_withdrawn_at_shutdown() throws Exception {
-        first = new ServiceAdvertiser("/mcp", "1.0.0", JmDNS::create);
+        first = new ServiceAdvertiser("/mcp", "1.0.0", MdnsTestSupport::create);
         first.advertise(45874);
         then(Network.waitForPort(client, 45874, 1, 10)).hasSize(1);
 

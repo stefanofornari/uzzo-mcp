@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.net.NetworkInterface;
 import java.util.Collections;
 
+import com.uzzomcp.MdnsTestSupport;
+
 /**
  * Multicast helpers of the client tests: is there multicast, and has an advertisement settled.
  */
@@ -25,7 +27,7 @@ final class MulticastNetwork {
             missing.add(port);
         }
         long end = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
-        try (javax.jmdns.JmDNS observer = javax.jmdns.JmDNS.create()) {
+        try (javax.jmdns.JmDNS observer = MdnsTestSupport.create()) {
             while (!missing.isEmpty() && System.nanoTime() < end) {
                 for (javax.jmdns.ServiceInfo service : observer.list(ServerDiscovery.SERVICE_TYPE, 1000)) {
                     missing.remove(service.getPort());

@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
+import com.uzzomcp.MdnsTestSupport;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.mcp.client.McpClient;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class McpClientsTest {
         try (RunningServer server = RunningServer.start(one, "Echo")) {
             MulticastNetwork.awaitAdvertised(server.port());
 
-            try (McpClient client = McpClients.connectToDiscovered(Duration.ofSeconds(3))) {
+            try (McpClient client = McpClients.connectToDiscovered(Duration.ofSeconds(3), MdnsTestSupport.LOOPBACK)) {
 
                 then(client.listTools()).isNotNull(); // some server was found and answers
             }
@@ -82,7 +83,7 @@ class McpClientsTest {
              RunningServer second = RunningServer.start(two, "Other")) {
             MulticastNetwork.awaitAdvertised(first.port(), second.port());
 
-            List<DiscoveredServer> found = ServerDiscovery.discover(Duration.ofSeconds(3));
+            List<DiscoveredServer> found = ServerDiscovery.discover(Duration.ofSeconds(3), MdnsTestSupport.LOOPBACK);
             DiscoveredServer chosen = found.stream().filter(s -> s.port() == second.port()).findFirst().orElseThrow();
             then(found.stream().filter(s -> s.port() == first.port())).hasSize(1);
 
