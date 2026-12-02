@@ -41,6 +41,9 @@ public final class SandboxInstaller {
             return;
         }
 
+        // what the JDK initialises on first use must not happen under a tool, see JdkWarmup
+        JdkWarmup.run();
+
         try {
             setter.accept(new SandboxSecurityManager());
         } catch (UnsupportedOperationException | SecurityException e) {

@@ -10,8 +10,6 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
-import com.uzzomcp.server.tools.TestToolJars;
-import com.uzzomcp.server.tools.ToolJarLoader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,9 +31,6 @@ import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 @SuppressWarnings("removal") // the SecurityManager is deprecated for removal; the project targets Java 21
 class SandboxSecurityManagerTest {
 
-    private static final String PORT = "uzzo.test.port";
-    private static final String URL = "uzzo.test.url";
-
     @TempDir
     Path tools;
 
@@ -56,15 +51,11 @@ class SandboxSecurityManagerTest {
             exchange.close();
         });
         service.start();
-        System.setProperty(PORT, String.valueOf(service.getAddress().getPort()));
-        System.setProperty(URL, "http://localhost:" + service.getAddress().getPort() + "/");
     }
 
     @AfterEach
     void uninstall() {
         service.stop(0);
-        System.clearProperty(PORT);
-        System.clearProperty(URL);
         System.setSecurityManager(null);
     }
 
@@ -94,7 +85,7 @@ class SandboxSecurityManagerTest {
     @Test
     void tool_cannot_open_a_connection() throws Exception {
         ToolCallback tool = tool("ConnectTool", """
-            try (java.net.Socket s = new java.net.Socket("localhost", Integer.getInteger("uzzo.test.port"))) {
+            try (java.net.Socket s = new java.net.Socket("localhost", ${port})) {
                 return "connected";
             }
             """);
@@ -106,7 +97,7 @@ class SandboxSecurityManagerTest {
     void tool_cannot_reach_the_network_through_the_jdk_http_client_and_the_service_receives_nothing() throws Exception {
         ToolCallback tool = tool("HttpTool", """
             return java.net.http.HttpClient.newHttpClient()
-                .send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(System.getProperty("uzzo.test.url"))).build(),
+                .send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("${url}")).build(),
                       java.net.http.HttpResponse.BodyHandlers.ofString())
                 .body();
             """);
@@ -138,7 +129,7 @@ class SandboxSecurityManagerTest {
         ToolCallback tool = tool("ThreadTool", """
             String[] result = {"none"};
             Thread thread = new Thread(() -> {
-                try (java.net.Socket s = new java.net.Socket("localhost", Integer.getInteger("uzzo.test.port"))) {
+                try (java.net.Socket s = new java.net.Socket("localhost", ${port})) {
                     result[0] = "connected";
                 } catch (Throwable e) {
                     result[0] = e.getClass().getSimpleName();
@@ -154,26 +145,21 @@ class SandboxSecurityManagerTest {
 
     @Test
     void harmless_tool_keeps_working() throws Exception {
-        ToolCallback tool = tool("HarmlessTool", "return String.valueOf(6 * 7) + System.getProperty(\"user.dir\").isEmpty();");
+        ToolCallback tool = tool("HarmlessTool", "return String.valueOf(6 * 7);");
 
-        then(tool.call("{}")).isEqualTo("42false");
+        then(tool.call("{}")).isEqualTo("42");
     }
 
     // --------------------------------------------------------------- helpers
 
-    /** Builds a tool jar with one parameterless tool whose body is {@code body}, and loads it. */
+    /**
+     * A tool whose body is {@code body}; {@code ${port}} and {@code ${url}} stand for the service of the test
+     * (a tool cannot read them from system properties).
+     */
     private ToolCallback tool(String name, String body) throws IOException {
-        String source = "import dev.langchain4j.agent.tool.Tool;\n"
-            + "public class " + name + " {\n"
-            + "    @Tool(name = \"" + name + "\", value = \"test tool\")\n"
-            + "    public String run() throws Exception {\n" + body + "\n    }\n"
-            + "}\n";
-        TestToolJars.create(tools, name + ".jar", name, source);
-
-        return new ToolJarLoader(tools).load().stream()
-            .filter(callback -> callback.getToolDefinition().name().equals(name))
-            .findFirst()
-            .orElseThrow();
+        int port = service.getAddress().getPort();
+        return SandboxTools.tool(tools, name,
+            body.replace("${port}", String.valueOf(port)).replace("${url}", "http://localhost:" + port + "/"));
     }
 
     /** Server code that connects, as a tool would. */

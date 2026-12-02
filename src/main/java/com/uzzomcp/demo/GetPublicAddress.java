@@ -28,7 +28,6 @@ public final class GetPublicAddress {
     private static final Pattern IPV6_CHARS = Pattern.compile("[0-9a-fA-F:.]+");
 
     private final URI url;
-    private final HttpClient client = HttpClient.newHttpClient();
 
     public GetPublicAddress() {
         this(DEFAULT_URL);
@@ -45,7 +44,9 @@ public final class GetPublicAddress {
 
         String body;
         try {
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            // created here, not in the constructor: the sandbox denies it to tools, and a tool whose
+            // construction is denied would not be listed at all, instead of being denied when called
+            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
                 throw unexpected("HTTP " + response.statusCode());
             }
