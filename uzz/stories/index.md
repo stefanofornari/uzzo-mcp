@@ -14,6 +14,7 @@
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | DONE |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | DONE |
 | transport/US-000018 | Start the Server from a Distribution Package | DONE |
+| transport/US-000030 | Register an Agent over HTTP Without the Model | TODO |
 
 ## server
 
@@ -57,6 +58,7 @@
 | discovery/US-000015 | Fail Clearly when No Server Is Found | DONE |
 | discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | DONE |
 | discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | DONE |
+| discovery/US-000031 | Register the Agent from the Client Library | TODO |
 
 ### Keywords
 - stories
