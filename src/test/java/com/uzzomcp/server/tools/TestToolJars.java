@@ -36,7 +36,10 @@ public final class TestToolJars {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         int result = compiler.run(
             null, null, null,
-            "-cp", locationOf(Tool.class),
+            "-cp", String.join(java.io.File.pathSeparator,
+                locationOf(Tool.class),
+                locationOf(com.uzzomcp.server.sandbox.ContextProbe.class), // test classes a tool may call
+                locationOf(com.uzzomcp.server.sandbox.CallContext.class)),
             "-d", classes.toString(),
             sourceFile.toString()
         );
