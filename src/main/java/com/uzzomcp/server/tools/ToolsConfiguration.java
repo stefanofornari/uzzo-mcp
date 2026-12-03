@@ -3,6 +3,7 @@ package com.uzzomcp.server.tools;
 import java.nio.file.Path;
 import java.util.List;
 
+import com.uzzomcp.server.sandbox.SessionRegistry;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,8 +20,9 @@ import org.springframework.context.annotation.Configuration;
 class ToolsConfiguration {
 
     @Bean
-    ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory) {
-        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory)).load();
+    ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
+            SessionRegistry sessions) {
+        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions).load();
         return () -> tools.toArray(new ToolCallback[0]);
     }
 }

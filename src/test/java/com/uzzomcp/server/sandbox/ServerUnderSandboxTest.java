@@ -127,6 +127,38 @@ class ServerUnderSandboxTest {
         }
     }
 
+    @Test
+    void a_tool_call_keeps_the_session_and_a_delete_from_the_client_ends_it_with_its_grants() throws Exception {
+        TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
+        new SandboxInstaller().install();
+
+        try (ConfigurableApplicationContext context =
+                 SpringApplication.run(UzzoMcpApplication.class, "--server.port=0", "--uzzo.tools.dir=" + tools)) {
+            int port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+            SessionRegistry sessions = context.getBean(SessionRegistry.class);
+            GrantStore grants = context.getBean(GrantStore.class);
+            HttpClient client = HttpClient.newHttpClient();
+            String session = openSession(client, port);
+            then(sessions.isActive(session)).isFalse(); // known only once it is used
+
+            call(client, port, session, "Echo", 2);
+            grants.add(session, "fs:ro:/home/ste", Lifetime.SESSION);
+            then(sessions.isActive(session)).isTrue();
+
+            HttpRequest delete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Mcp-Session-Id", session)
+                .DELETE()
+                .build();
+            client.send(delete, HttpResponse.BodyHandlers.ofString());
+
+            then(sessions.isActive(session)).isFalse();
+            try (CallContext call = CallContext.begin(session, null, "c1")) {
+                then(grants.find(call, "fs:ro:/home/ste")).isEmpty();
+            }
+        }
+    }
+
     private static String openSession(HttpClient client, int port) throws Exception {
         HttpResponse<String> initialize = post(client, port, null, """
             {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"uzzo-mcp-test","version":"0.0.0"}}}

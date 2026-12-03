@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import com.uzzomcp.server.sandbox.ToolClassLoader;
 import dev.langchain4j.agent.tool.Tool;
+import com.uzzomcp.server.sandbox.SessionRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
@@ -33,9 +34,16 @@ public final class ToolJarLoader {
     private static final Logger LOG = LoggerFactory.getLogger(ToolJarLoader.class);
 
     private final Path directory;
+    private final SessionRegistry sessions;
 
     public ToolJarLoader(Path directory) {
+        this(directory, null);
+    }
+
+    /** The sessions are touched by every call of a tool (sandbox/US-000023); null for none. */
+    public ToolJarLoader(Path directory, SessionRegistry sessions) {
         this.directory = directory;
+        this.sessions = sessions;
     }
 
     /** Scans the tools directory once and returns the tools found. */
@@ -120,7 +128,7 @@ public final class ToolJarLoader {
                     instance = newInstance(type);
                 }
                 method.setAccessible(true);
-                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name)));
+                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name), sessions));
                 LOG.info("Registered tool {} from {}", name, jar.getFileName());
             }
         } catch (Throwable e) {

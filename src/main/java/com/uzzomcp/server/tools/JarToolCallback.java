@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.util.UUID;
 
 import com.uzzomcp.server.sandbox.CallContext;
+import com.uzzomcp.server.sandbox.SessionRegistry;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.mcp.McpToolUtils;
@@ -26,8 +27,10 @@ final class JarToolCallback implements ToolCallback {
     private final Object instance;
     private final Method method;
     private final ToolDefinition definition;
+    private final SessionRegistry sessions;
 
-    JarToolCallback(Object instance, Method method, String name, String description) {
+    JarToolCallback(Object instance, Method method, String name, String description, SessionRegistry sessions) {
+        this.sessions = sessions;
         this.instance = instance;
         this.method = method;
         this.definition = ToolDefinition.builder()
@@ -63,7 +66,12 @@ final class JarToolCallback implements ToolCallback {
         long start = System.nanoTime();
         ToolCallLogger.started(name);
 
-        try (CallContext ignored = CallContext.begin(sessionId(toolContext), null, UUID.randomUUID().toString())) {
+        String sessionId = sessionId(toolContext);
+        if (sessions != null) {
+            sessions.touch(sessionId);
+        }
+
+        try (CallContext ignored = CallContext.begin(sessionId, null, UUID.randomUUID().toString())) {
             Object result = method.invoke(instance);
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
