@@ -7,7 +7,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ReflectPermission;
+import java.nio.file.Path;
 import java.security.Permission;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -50,6 +52,17 @@ public final class SandboxSecurityManager extends SecurityManager {
         MethodHandles.class, MethodHandles.Lookup.class
     );
 
+    /** Where class loading reads class and jar files from; nothing else of that kind is allowed. */
+    private final ClassPathRoots classPath;
+
+    public SandboxSecurityManager() {
+        this(ClassPathRoots.ofThisJvm());
+    }
+
+    SandboxSecurityManager(ClassPathRoots classPath) {
+        this.classPath = classPath;
+    }
+
     /** The manager's own work (finding out what a class is) must not be checked again. */
     private final ThreadLocal<Boolean> checking = new ThreadLocal<>();
 
@@ -78,8 +91,9 @@ public final class SandboxSecurityManager extends SecurityManager {
     /**
      * What a tool is always allowed, because the JDK needs it to work for the tool, whoever asks:
      * <ul>
-     *   <li>reading class and jar files: class loading goes through the class path, also when a
-     *       tool asks for a class or a resource;</li>
+     *   <li>reading class and jar files of the JDK, the class path and the tool jars: class loading
+     *       goes through them, also when a tool asks for a class or a resource;</li>
+     *   <li>the files and directories that a grant of the session covers (sandbox/US-000024);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -87,8 +101,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      * ({@link JdkWarmup}), so what it initialises on first use is not asked from a tool.
      */
     private boolean alwaysAllowed(Permission permission) {
-        if (permission instanceof FilePermission) {
-            return readsClassOrJarFile(permission);
+        if (permission instanceof FilePermission file) {
+            return readsClassPathFile(file) || grantedToTheAgent(file);
         }
         if (permission instanceof RuntimePermission && "getClassLoader".equals(permission.getName())) {
             return !askedByTool(CLASS_LOADER_APIS);
@@ -99,11 +113,57 @@ public final class SandboxSecurityManager extends SecurityManager {
         return false;
     }
 
-    private static boolean readsClassOrJarFile(Permission permission) {
-        String path = permission.getName();
-        return "read".equals(permission.getActions())
-            && (path.endsWith(".class") || path.endsWith(".jar"))
-            && !path.contains(".."); // a path that climbs up is never a class path entry
+    /**
+     * Class loading reads class and jar files from the JDK, the class path and the tool jars,
+     * also on behalf of a tool. No other class or jar file is readable without a grant.
+     */
+    private boolean readsClassPathFile(FilePermission permission) {
+        String name = permission.getName();
+        if (!"read".equals(permission.getActions())
+                || !(name.endsWith(".class") || name.endsWith(".jar"))
+                || name.contains("..")) { // a path that climbs up is never a class path entry
+            return false;
+        }
+        try {
+            Path file = Path.of(name).toAbsolutePath().normalize();
+            return ToolClassLoader.isToolJar(file) || classPath.contains(file);
+        } catch (RuntimeException e) { // an invalid path
+            return false;
+        }
+    }
+
+    /**
+     * Is the file access covered by a directory grant of the session of the call that is running
+     * (sandbox/US-000024)? Without a call context, a session or a grant, it is not. Every action
+     * must be covered; executing is never allowed.
+     */
+    private boolean grantedToTheAgent(FilePermission permission) {
+        GrantStore grants = ActiveGrants.get();
+        CallContext call = CallContext.current().orElse(null);
+        if (grants == null || call == null || "<<ALL FILES>>".equals(permission.getName())) {
+            return false;
+        }
+        Optional<Path> target;
+        try {
+            target = FileGrant.canonical(Path.of(permission.getName()));
+        } catch (RuntimeException e) { // an invalid path
+            return false;
+        }
+        if (target.isEmpty()) {
+            return false;
+        }
+        for (String action : permission.getActions().split(",")) {
+            FileGrant.Access access = switch (action) {
+                case "read", "readlink" -> FileGrant.Access.READ;
+                case "write", "delete" -> FileGrant.Access.WRITE;
+                default -> null; // execute
+            };
+            if (access == null || grants.findMatching(call, grant -> FileGrant.parse(grant.resource())
+                    .map(g -> g.allows(target.get(), access)).orElse(false)).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

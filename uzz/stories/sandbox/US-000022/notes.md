@@ -7,5 +7,5 @@
 - A thread that outlives its call keeps a context with `isActive() == false`.
 - Verified with `mvn test`: the Spring AI wiring and the end-to-end test in `ServerUnderSandboxTest` pass.
 
-- **Threading decision (see main scope, "Tool threading model"):** server threads are pooled and reused, which is safe because the context is cleared at the end of each call. Pool threads created by a tool are kept apart by a `ToolClassLoader` per session (`tools/US-000029`), not by rules on thread reuse. Thread creation by tools stays denied in v1 (`modifyThread`).
+- **Threading decision (see main scope, "Tool threading model"):** server threads are pooled and reused, which is safe because the context is cleared at the end of each call. Pool threads created by a tool are kept apart by a `ToolClassLoader` per session (`tools/US-000029`), not by rules on thread reuse. The SecurityManager does not stop a tool from starting its own threads, so the class loader per session is what keeps tool state apart.
 - The context is only a pointer (session id, agent id, call id); session state lives in the session registry (main scope, "Session management and life cycle").

@@ -2,9 +2,13 @@ package com.uzzomcp.server.sandbox;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Map;
 
 import com.uzzomcp.server.tools.TestToolJars;
 import com.uzzomcp.server.tools.ToolJarLoader;
+import io.modelcontextprotocol.server.McpSyncServerExchange;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.mcp.McpToolUtils;
 import org.springframework.ai.tool.ToolCallback;
 
 /** Builds tools for the sandbox tests: tool code that is compiled, packed and loaded as the server does it. */
@@ -26,5 +30,12 @@ final class SandboxTools {
             .filter(callback -> callback.getToolDefinition().name().equals(name))
             .findFirst()
             .orElseThrow();
+    }
+
+    /** The tool context Spring AI MCP gives a tool called from the MCP session {@code sessionId}. */
+    static ToolContext session(String sessionId) {
+        McpSyncServerExchange exchange = org.mockito.Mockito.mock(McpSyncServerExchange.class);
+        org.mockito.Mockito.when(exchange.sessionId()).thenReturn(sessionId);
+        return new ToolContext(Map.of(McpToolUtils.TOOL_CONTEXT_MCP_EXCHANGE_KEY, exchange));
     }
 }

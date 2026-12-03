@@ -26,7 +26,9 @@ class SessionConfiguration {
 
     @Bean
     GrantStore grantStore(Clock sessionClock, SessionRegistry sessionRegistry) {
-        return new GrantStore(sessionClock, sessionRegistry);
+        GrantStore grants = new GrantStore(sessionClock, sessionRegistry);
+        ActiveGrants.use(grants); // the SecurityManager, installed before Spring, finds the grants here
+        return grants;
     }
 
     @Bean

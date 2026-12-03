@@ -22,7 +22,7 @@ Tool code is isolated by class loader per session, not by thread discipline. Eve
 
 At startup the server scans the jars once to discover tool classes and their `@Tool` methods; it loads the classes without initialising them and without creating instances, with a discovery class loader that is dropped afterwards.
 
-Threads: tool code may not create or control threads by default (`modifyThread` is never granted in v1), so a tool runs on the thread of its call. A thread grant is out of scope for v1. When it is scoped, a thread started by a tool inherits the call context at creation, a pool belongs to the session by the class loader rule above, and a thread that outlives its call keeps an ended context: grants limited to that call no longer apply to it.
+Threads: the SecurityManager does not stop a tool from starting threads of its own (a thread in the tool's own group needs no permission; `DenyByDefaultTest` shows a tool using threads and `CompletableFuture`); controlling threads or thread groups outside its own is denied. What such threads can do is checked like the call's: a thread started by a tool inherits the call context at creation, a thread that outlives its call keeps an ended context (grants limited to that call no longer apply to it), and a pool or static state belongs to the session by the class loader rule above.
 
 What this does not isolate: state shared through the JDK or the server (for example the common fork-join pool or other JDK-wide statics) stays shared. Which server classes a tool can see through the parent class loader is an open point (class visibility whitelist).
 

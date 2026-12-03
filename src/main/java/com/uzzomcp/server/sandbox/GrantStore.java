@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * The grants of the sessions, in memory only: a restart removes all of them
@@ -69,7 +70,15 @@ public final class GrantStore {
      * The grant of the call's session for the resource, if there is one that has not ended.
      * A CALL grant is bound to the first call that finds it and is found only by that call.
      */
-    public synchronized Optional<Grant> find(CallContext call, String resource) {
+    public Optional<Grant> find(CallContext call, String resource) {
+        return findMatching(call, grant -> grant.resource().equals(resource));
+    }
+
+    /**
+     * Like {@link #find}, for a grant chosen by a test on the grant (for example, a directory
+     * grant that covers a path). A CALL grant is bound only if it matches.
+     */
+    public synchronized Optional<Grant> findMatching(CallContext call, Predicate<Grant> matches) {
         String sessionId = call == null ? null : call.sessionId();
         if (!sessions.isActive(sessionId)) { // may end the session and so remove its grants
             return Optional.empty();
@@ -83,7 +92,7 @@ public final class GrantStore {
             Grant grant = it.next();
             if (hasEnded(grant)) {
                 it.remove();
-            } else if (found == null && grant.resource().equals(resource) && usableBy(grant, call)) {
+            } else if (found == null && matches.test(grant) && usableBy(grant, call)) {
                 found = grant;
             }
         }
