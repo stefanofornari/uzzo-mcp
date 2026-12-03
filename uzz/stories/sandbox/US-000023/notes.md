@@ -10,4 +10,4 @@
 - A resource is a plain string for now (`fs:ro:/path`); US-000024 and US-000025 give it a meaning and make the SecurityManager call `GrantStore.find` with the current `CallContext`. Until then nothing in the sandbox reads the grants, so the behaviour of tools is unchanged.
 - A CALL grant is bound to the first call that finds it (`Grant.boundCall`) and ends when that call's context is closed. A grant never used stays until its session ends.
 - An id the registry does not know has no grants; a session that expired and is used again with the same id starts with none.
-- Not verified here (Maven blocked): the unit tests of registry and store ran on a plain JDK against the real classes with stubbed assertions (20 pass); `SessionEndFilterTest` and the end-to-end DELETE test in `ServerUnderSandboxTest` need `mvn test`.
+- Verified with `mvn test`: the whole suite passes, including the filter test and the end-to-end DELETE test.
