@@ -15,3 +15,5 @@ Verified by the author on JDK 21: the package was built and the manual roundtrip
 1. `ToolCallbackProvider`, `ToolCallback` and `ToolDefinition` are in the packages used (`org.springframework.ai.tool`, `...tool.definition`) in Spring AI 2.1, and the MCP server starter picks up a `ToolCallbackProvider` bean.
 2. `tools/list` shows `Echo` with its description and `tools/call` returns the text (`ToolsOverMcpTest`).
 3. The existing `list_tools_is_empty_when_no_tool_is_registered` still passes (no `./tools` directory in the project root).
+
+- Superseded in part by `tools/US-000029`: the loader of a tool jar is no longer shared by all calls. The startup scan uses a discovery loader that is dropped; running tools use one `ToolClassLoader` per session and jar, which is closed when the session ends (main scope, "Tool threading model").

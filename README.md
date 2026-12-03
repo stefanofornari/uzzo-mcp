@@ -8,6 +8,24 @@ A standalone **Java 21** Model Context Protocol (MCP) server built with **Spring
 - **Security & Sandboxing**: Enforces deny-by-default resource policies through a custom JVM `SecurityManager` on Java 21—blocking network access, external process execution (`exec`), JVM exit, and system property changes, while confining filesystem access strictly to configured allowed root directories (blocking path traversal and outside-pointing links).  
 - **Tools**: Registers and exposes file system MCP tools through Spring AI MCP under active resource policy enforcement.
 
+## Session management and life cycle
+An MCP session starts when a client sends `initialize`: Spring AI MCP creates it and returns its id in the `Mcp-Session-Id` header, and the client sends that header on every later request (`tools/list`, `tools/call`, ...). There is no cookie or login: the id is the only link between requests. Spring AI keeps the protocol state of a session in memory, so a restart ends every session; nothing about sessions or their grants survives it. The session ends when the client closes it (HTTP `DELETE` on the endpoint), when it expires for inactivity, or when the server stops.
+
+The server keeps its own registry of sessions, keyed by the session id, because it cannot attach state to Spring AI's session object. An entry holds what the server knows about the session: the registered agent (if any), its grants, the tool instances and the class loaders of the session, and the time of the last use. A session that has not registered an agent has no grants and no base directory. Registering again in the same session replaces the agent, its grants and the tool instances. When a session ends, its entry is removed: grants bound to the session end with it, its tool instances are discarded and its class loaders are closed. How the server learns that a session has ended (a callback of Spring AI MCP, or an inactivity expiry that the server controls) is to be settled in `sandbox/US-000023`; the server must not rely on the client closing the session.
+
+Every tool call runs in a call context (`sandbox/US-000022`): the session id, the agent id and the call id, kept in an inheritable thread-local. The context is only the pointer; what a session may do is looked up in the registry by its id. The sandbox cannot be given a session when it checks a permission (`SecurityManager.checkPermission` gets only the permission), and one session can have several calls running at once, which is why the call is found through the thread.
+
+## Tool threading model
+Server threads (the servlet container's and the Reactor workers behind it) are pooled and reused. That is safe because the call context is set when a tool call starts and cleared when it ends, on the same thread, so a reused thread never carries the context of a previous call.
+
+Tool code is isolated by class loader per session, not by thread discipline. Every session gets its own `ToolClassLoader` for each tool jar, created when the session first uses tools and closed when it ends. The tool classes and their instances, static fields, executors and threads therefore belong to one session: a static pool created by a tool in session S1 is not the pool of session S2, because S2 has its own copy of the class. This replaces any rule about not reusing threads. The class loader type stays how the sandbox tells tool code from server code (`tools/US-000002`).
+
+At startup the server scans the jars once to discover tool classes and their `@Tool` methods; it loads the classes without initialising them and without creating instances, with a discovery class loader that is dropped afterwards.
+
+Threads: tool code may not create or control threads by default (`modifyThread` is never granted in v1), so a tool runs on the thread of its call. A thread grant is out of scope for v1. When it is scoped, a thread started by a tool inherits the call context at creation, a pool belongs to the session by the class loader rule above, and a thread that outlives its call keeps an ended context: grants limited to that call no longer apply to it.
+
+What this does not isolate: state shared through the JDK or the server (for example the common fork-join pool or other JDK-wide statics) stays shared. Which server classes a tool can see through the parent class loader is an open point (class visibility whitelist).
+
 ## Documentation & Source of Truth (`uzz/`)
 
 All authoritative project definitions, standards, requirements, and user stories live in the `uzz/` knowledge base:
