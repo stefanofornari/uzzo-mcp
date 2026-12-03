@@ -104,6 +104,29 @@ class ServerUnderSandboxTest {
         }
     }
 
+    @Test
+    void the_session_id_of_the_mcp_client_reaches_the_call_context_of_the_tool() throws Exception {
+        TestToolJars.create(tools, "who.jar", "WhoTool", """
+            import dev.langchain4j.agent.tool.Tool;
+            public class WhoTool {
+                @Tool(name = "Who", value = "Reports the call context")
+                public String run() { return com.uzzomcp.server.sandbox.ContextProbe.describe(); }
+            }
+            """);
+        new SandboxInstaller().install();
+
+        try (ConfigurableApplicationContext context =
+                 SpringApplication.run(UzzoMcpApplication.class, "--server.port=0", "--uzzo.tools.dir=" + tools)) {
+            int port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+            HttpClient client = HttpClient.newHttpClient();
+            String first = openSession(client, port);
+            String second = openSession(client, port);
+
+            then(call(client, port, first, "Who", 2).body()).contains(first + "|null|");
+            then(call(client, port, second, "Who", 2).body()).contains(second + "|null|");
+        }
+    }
+
     private static String openSession(HttpClient client, int port) throws Exception {
         HttpResponse<String> initialize = post(client, port, null, """
             {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"uzzo-mcp-test","version":"0.0.0"}}}

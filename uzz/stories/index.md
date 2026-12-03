@@ -43,8 +43,8 @@
 | sandbox/US-000005 | Run Every Tool Under the Sandbox | DONE |
 | sandbox/US-000006 | Deny Tools Network Access | DONE |
 | sandbox/US-000008 | Log Denied Operations on the Server | CLOSED |
-| sandbox/US-000021 | Deny Tools Everything that Is Not Granted | WIP |
-| sandbox/US-000022 | Trace Every Restricted Operation to the Agent Session and the Call | TODO |
+| sandbox/US-000021 | Deny Tools Everything that Is Not Granted | DONE |
+| sandbox/US-000022 | Trace Every Restricted Operation to the Agent Session and the Call | WIP |
 | sandbox/US-000023 | Limit the Lifetime of Every Grant | TODO |
 | sandbox/US-000024 | Grant Tools Access to Directories | TODO |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | TODO |

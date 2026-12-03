@@ -3,6 +3,12 @@ package com.uzzomcp.server.tools;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
+import java.util.UUID;
+
+import com.uzzomcp.server.sandbox.CallContext;
+import io.modelcontextprotocol.server.McpSyncServerExchange;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.mcp.McpToolUtils;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 
@@ -44,11 +50,20 @@ final class JarToolCallback implements ToolCallback {
      */
     @Override
     public String call(String toolInput) {
+        return call(toolInput, null);
+    }
+
+    /**
+     * Runs the tool inside the call context (sandbox/US-000022): the MCP session id comes
+     * from the exchange Spring AI MCP puts in the tool context.
+     */
+    @Override
+    public String call(String toolInput, ToolContext toolContext) {
         String name = definition.name();
         long start = System.nanoTime();
         ToolCallLogger.started(name);
 
-        try {
+        try (CallContext ignored = CallContext.begin(sessionId(toolContext), null, UUID.randomUUID().toString())) {
             Object result = method.invoke(instance);
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
@@ -58,6 +73,13 @@ final class JarToolCallback implements ToolCallback {
         } catch (IllegalAccessException e) {
             throw failure(name, start, e);
         }
+    }
+
+    private static String sessionId(ToolContext toolContext) {
+        if (toolContext == null) {
+            return null;
+        }
+        return McpToolUtils.getMcpExchange(toolContext).map(McpSyncServerExchange::sessionId).orElse(null);
     }
 
     private static IllegalStateException failure(String name, long start, Throwable cause) {
