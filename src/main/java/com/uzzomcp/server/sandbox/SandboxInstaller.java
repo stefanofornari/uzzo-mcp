@@ -43,6 +43,7 @@ public final class SandboxInstaller {
 
         // what the JDK initialises on first use must not happen under a tool, see JdkWarmup
         JdkWarmup.run();
+        ToolDomainPolicy.install();
 
         try {
             setter.accept(new SandboxSecurityManager());

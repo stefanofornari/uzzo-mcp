@@ -7,9 +7,16 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ReflectPermission;
+import java.security.AccessControlContext;
+import java.net.NetPermission;
+import java.net.SocketPermission;
+import java.net.URI;
+import java.net.URLPermission;
 import java.nio.file.Path;
 import java.security.Permission;
+import java.security.SecurityPermission;
 import java.util.Optional;
+import java.util.PropertyPermission;
 import java.util.Set;
 
 /**
@@ -61,6 +68,26 @@ public final class SandboxSecurityManager extends SecurityManager {
 
     SandboxSecurityManager(ClassPathRoots classPath) {
         this.classPath = classPath;
+        preload();
+    }
+
+    /**
+     * Loads and initialises, before the manager is installed, every class that a check uses. Loading
+     * one later, while a check is running, makes the check load the class that is being defined
+     * ({@code LinkageError}), as it does for {@link ToolClassLoader}.
+     */
+    private static void preload() {
+        CallContext.current();
+        ActiveGrants.get();
+        FileGrant.parse(null);
+        InternetGrant.parse(null);
+        InternetGrant.forPort(0);
+        InternetGrant.forScheme("");
+        FileGrant.canonical(Path.of("."));
+        new GrantStore(java.time.Clock.systemUTC(), new SessionRegistry(java.time.Clock.systemUTC(), SessionRegistry.DEFAULT_IDLE_TIMEOUT))
+            .findMatching(null, grant -> false);
+        Lifetime.values();
+        Grant.class.getName();
     }
 
     /** The manager's own work (finding out what a class is) must not be checked again. */
@@ -68,12 +95,25 @@ public final class SandboxSecurityManager extends SecurityManager {
 
     @Override
     public void checkPermission(Permission permission) {
+        check(permission, null);
+    }
+
+    /**
+     * The JDK passes the context captured at the start of a request for the checks of an
+     * {@code HttpClient}, made on threads of its own: the context is judged as well as the stack.
+     */
+    @Override
+    public void checkPermission(Permission permission, Object context) {
+        check(permission, context instanceof AccessControlContext access ? access : null);
+    }
+
+    private void check(Permission permission, AccessControlContext context) {
         if (checking.get() != null) {
             return;
         }
         checking.set(Boolean.TRUE);
         try {
-            if (toolCodeIsOnTheStack() && !alwaysAllowed(permission)) {
+            if (isRestricted(permission, context) && !alwaysAllowed(permission)) {
                 // the message is the reason logged by the tool call log (server/US-000020);
                 // the client gets a generic message from the tool callback (transport/US-000007)
                 throw new SecurityException("Denied " + permission);
@@ -83,17 +123,14 @@ public final class SandboxSecurityManager extends SecurityManager {
         }
     }
 
-    @Override
-    public void checkPermission(Permission permission, Object context) {
-        checkPermission(permission);
-    }
-
     /**
      * What a tool is always allowed, because the JDK needs it to work for the tool, whoever asks:
      * <ul>
      *   <li>reading class and jar files of the JDK, the class path and the tool jars: class loading
      *       goes through them, also when a tool asks for a class or a resource;</li>
      *   <li>the files and directories that a grant of the session covers (sandbox/US-000024);</li>
+     *   <li>the connections, name lookups and requests that an internet grant of the session covers
+     *       (sandbox/US-000025);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -102,7 +139,16 @@ public final class SandboxSecurityManager extends SecurityManager {
      */
     private boolean alwaysAllowed(Permission permission) {
         if (permission instanceof FilePermission file) {
-            return readsClassPathFile(file) || grantedToTheAgent(file);
+            return readsClassPathFile(file) || grantedToTheAgent(file) || readsResolverServiceFile(file);
+        }
+        if (permission instanceof SocketPermission socket) {
+            return connectsToTheInternet(socket);
+        }
+        if (permission instanceof URLPermission url) {
+            return requestsOverTheInternet(url);
+        }
+        if (isInternetSupport(permission)) {
+            return hasInternetGrant(null);
         }
         if (permission instanceof RuntimePermission && "getClassLoader".equals(permission.getName())) {
             return !askedByTool(CLASS_LOADER_APIS);
@@ -166,6 +212,105 @@ public final class SandboxSecurityManager extends SecurityManager {
         return true;
     }
 
+    /** What the JDK reads about the network while it works for a tool that has an internet grant. */
+    private static final Set<String> NETWORK_PROPERTIES = Set.of(
+        "java.version", "java.net.useSystemProxies",
+        "http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort", "http.nonProxyHosts",
+        "socksProxyHost", "socksProxyPort", "socksProxyVersion", "proxyHost", "proxyPort", "jdk.http.maxHeaderSize",
+        "sun.net.inetaddr.ttl", "sun.net.inetaddr.negative.ttl"
+    );
+
+    private static final Set<String> NETWORK_PROPERTY_PREFIXES = Set.of("jdk.httpclient.", "jdk.tls.", "jsse.");
+
+    private static final Set<String> NETWORK_SECURITY_PROPERTIES = Set.of(
+        "getProperty.networkaddress.cache.ttl", "getProperty.networkaddress.cache.negative.ttl"
+    );
+
+    /**
+     * The other permissions that the JDK asks for to resolve a name or to run a request of
+     * {@code java.net.http.HttpClient}, measured on a real request (sandbox/US-000025). They give
+     * a tool nothing by themselves and are allowed only while the session has an internet grant.
+     * {@code accessDeclaredMembers} only when the JDK asks, never when the tool does it directly.
+     */
+    private boolean isInternetSupport(Permission permission) {
+        String name = permission.getName();
+        if (permission instanceof NetPermission) {
+            return "getProxySelector".equals(name);
+        }
+        if (permission instanceof PropertyPermission) {
+            return "read".equals(permission.getActions())
+                && (NETWORK_PROPERTIES.contains(name) || NETWORK_PROPERTY_PREFIXES.stream().anyMatch(name::startsWith));
+        }
+        if (permission instanceof SecurityPermission) {
+            return NETWORK_SECURITY_PROPERTIES.contains(name);
+        }
+        if (permission instanceof RuntimePermission) {
+            return "accessClassInPackage.sun.net.util".equals(name)
+                || "accessSystemModules".equals(name)
+                || ("accessDeclaredMembers".equals(name) && !askedByTool(CLASS_LOADER_APIS));
+        }
+        return false;
+    }
+
+    /** Name resolution looks for a resolver provider among the files of the class path. */
+    private boolean readsResolverServiceFile(FilePermission permission) {
+        String name = permission.getName();
+        if (!"read".equals(permission.getActions())
+                || !name.endsWith("META-INF/services/java.net.spi.InetAddressResolverProvider")
+                || name.contains("..")) {
+            return false;
+        }
+        try {
+            return classPath.contains(Path.of(name).toAbsolutePath().normalize()) && hasInternetGrant(null);
+        } catch (RuntimeException e) { // an invalid path
+            return false;
+        }
+    }
+
+    /**
+     * Connecting to port 80 needs an http grant and to port 443 an https grant, to any host;
+     * resolving a name, with no port, needs any internet grant. Listening and accepting are
+     * never allowed, nor is any other port.
+     */
+    private boolean connectsToTheInternet(SocketPermission permission) {
+        Set<String> actions = Set.of(permission.getActions().split(","));
+        if (!Set.of("connect", "resolve").containsAll(actions)) {
+            return false; // accept, listen
+        }
+        String name = permission.getName();
+        int colon = name.lastIndexOf(':');
+        boolean hasPort = colon >= 0 && !(name.startsWith("[") && colon < name.indexOf(']'));
+        if (!hasPort) {
+            return actions.equals(Set.of("resolve")) && hasInternetGrant(null);
+        }
+        try {
+            return InternetGrant.forPort(Integer.parseInt(name.substring(colon + 1)))
+                .map(this::hasInternetGrant).orElse(false);
+        } catch (NumberFormatException e) { // a range of ports, or none
+            return false;
+        }
+    }
+
+    /** The request of an HttpClient: only the URL permission is asked in the tool's thread. */
+    private boolean requestsOverTheInternet(URLPermission permission) {
+        try {
+            URI url = URI.create(permission.getName());
+            Optional<InternetGrant> grant = InternetGrant.forScheme(url.getScheme());
+            int port = url.getPort() == -1 ? grant.map(InternetGrant::port).orElse(-1) : url.getPort();
+            return grant.filter(g -> g.port() == port).map(this::hasInternetGrant).orElse(false);
+        } catch (RuntimeException e) { // a name that is not a URL
+            return false;
+        }
+    }
+
+    /** Has the session of the running call an active internet grant (of the kind, or of any kind if null)? */
+    private boolean hasInternetGrant(InternetGrant kind) {
+        GrantStore grants = ActiveGrants.get();
+        CallContext call = CallContext.current().orElse(null);
+        return grants != null && call != null && grants.findMatching(call,
+            grant -> InternetGrant.parse(grant.resource()).filter(g -> kind == null || g == kind).isPresent()).isPresent();
+    }
+
     /**
      * Is the code that called the API that asks for the permission tool code? The frames of the
      * manager and of the API itself are skipped; the next one is the caller.
@@ -178,6 +323,17 @@ public final class SandboxSecurityManager extends SecurityManager {
             }
         }
         return false;
+    }
+
+    /**
+     * Restricted: tool code on the stack, or in the context the JDK passes with the check. An
+     * {@code HttpClient} checks every request and every redirect in a thread of its own, against the
+     * context captured when the tool made the request (sandbox/US-000025). That thread has no call
+     * context, so it finds no grant: redirects are denied, until each session has its own class
+     * loader (tools/US-000029) and the session can be told from the tool's domain.
+     */
+    private boolean isRestricted(Permission permission, AccessControlContext context) {
+        return toolCodeIsOnTheStack() || ToolDomainPolicy.containsToolCode(context);
     }
 
     private boolean toolCodeIsOnTheStack() {

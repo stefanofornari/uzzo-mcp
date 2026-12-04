@@ -15,9 +15,10 @@ import dev.langchain4j.agent.tool.Tool;
 /**
  * Demo tool that reads the public IP address of the network from an external internet URL.
  * <p>
- * It is packaged apart from the server, in {@code demo-tools.jar}. Since tools have no
- * network access, in the running server the call is denied by the sandbox: the tool
- * exists to prove that block.
+ * It is packaged apart from the server, in {@code demo-tools.jar}. Tools have no network
+ * access unless the agent's session has been granted it: without an https grant the call is
+ * denied by the sandbox, and the tool exists to prove that block (sandbox/US-000006); with
+ * an https grant it returns the address (sandbox/US-000025).
  */
 public final class GetPublicAddress {
 

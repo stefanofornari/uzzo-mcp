@@ -112,6 +112,50 @@ final class JdkWarmup {
             java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
             return java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://localhost/")).GET().build().uri() + String.valueOf(client.version());
         });
+        step(() -> java.util.concurrent.ThreadLocalRandom.current().nextInt());
+        step(() -> {
+            // a real request on the loopback, so that what an HttpClient initialises while it works
+            // (selector, executors, headers) is not left to the first tool with an internet grant
+            com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+            server.createContext("/", exchange -> {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+            });
+            server.start();
+            try {
+                java.net.URI uri = java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+                return java.net.http.HttpClient.newHttpClient()
+                    .send(java.net.http.HttpRequest.newBuilder(uri).GET().build(), java.net.http.HttpResponse.BodyHandlers.discarding())
+                    .statusCode();
+            } finally {
+                server.stop(0);
+            }
+        });
+        step(() -> {
+            // the start of a TLS handshake, against a server that hangs up: the classes of the https path of
+            // an HttpClient are initialised here, not by the first tool with an https grant
+            try (java.net.ServerSocket server = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+                Thread hangUp = new Thread(() -> {
+                    try (java.net.Socket client = server.accept()) {
+                        client.getInputStream().read(new byte[16]);
+                    } catch (java.io.IOException e) {
+                        // the client is gone: fine
+                    }
+                });
+                hangUp.setDaemon(true);
+                hangUp.start();
+                java.net.URI uri = java.net.URI.create("https://127.0.0.1:" + server.getLocalPort() + "/");
+                try {
+                    java.net.http.HttpClient.newHttpClient()
+                        .send(java.net.http.HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(3)).GET().build(),
+                            java.net.http.HttpResponse.BodyHandlers.discarding());
+                } catch (java.io.IOException e) {
+                    // the handshake fails on purpose
+                }
+                return null;
+            }
+        });
         step(() -> Runtime.getRuntime().availableProcessors() + Runtime.getRuntime().totalMemory());
     }
 
