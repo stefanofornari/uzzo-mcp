@@ -8,4 +8,4 @@
 - The manager now preloads every class a check uses (`LinkageError` otherwise: a check that loads a class while it is being defined).
 - The tests (`InternetGrantsTest`) run without the internet and without rights on ports 80 and 443: the tool asks the real manager for the permission a connection would need. The end-to-end behaviour (real `HttpClient` over https on 443 and http on 80, redirect to http denied, listening denied, expiry, other session, `decl`/`user.home` denied) was run on a real JDK as root with local servers: 23 checks, 0 failed, three runs in a row.
 - `GetPublicAddress` with a grant is not tested against the real internet (flaky); the same call path is the HttpClient request above.
-- Not verified here (Maven blocked): `InternetGrantsTest` and the effect of `ToolDomainPolicy` and the new warm-up on the whole suite need `mvn test`.
+- Verified with `mvn test`: the whole suite passes, including `InternetGrantsTest`, with the wider warm-up and `ToolDomainPolicy`.

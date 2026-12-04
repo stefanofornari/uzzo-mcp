@@ -47,7 +47,7 @@
 | sandbox/US-000022 | Trace Every Restricted Operation to the Agent Session and the Call | DONE |
 | sandbox/US-000023 | Limit the Lifetime of Every Grant | DONE |
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
-| sandbox/US-000025 | Grant Tools Access to the Internet over http and https | WIP |
+| sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
 
 ## discovery
 
