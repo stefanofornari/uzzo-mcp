@@ -5,5 +5,5 @@
 3. **Swing code is server code**: no tool class is on the stack, so the sandbox lets it run freely.
 4. **Untrusted text**: agent name and id go in labels with `html.disable`, so `<html>` in a name is shown literally. Control characters are removed from the name before it is logged.
 5. **Order**: a single daemon thread (`uzzo-approval`) shows one request at a time; the registering call waits for the answer, with no time limit for now.
-6. The panel (`ApprovalPanel`) has no window, so most of the tests run without a display; the window (`ApprovalDialog`) is only a modal always-on-top `JDialog` around it (close or Escape = deny).
+6. No unit tests on the Swing classes (overkill); `ApprovalDemo` (test sources) shows the dialog by hand. The window (`ApprovalDialog`) is only a modal always-on-top `JDialog` around it (close or Escape = deny).
 7. The default button is Grant, but the default lifetime is the narrowest ("This call only"): the person has to choose to give more.
