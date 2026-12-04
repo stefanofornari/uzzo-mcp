@@ -37,6 +37,8 @@ public final class UzzoMcpApplication {
     }
 
     private static void run(String[] arguments) {
-        SpringApplication.run(UzzoMcpApplication.class, arguments);
+        // not headless: the approval dialog (server/US-000027) is a desktop window
+        new org.springframework.boot.builder.SpringApplicationBuilder(UzzoMcpApplication.class)
+            .headless(false).run(arguments);
     }
 }

@@ -1,0 +1,74 @@
+package com.uzzomcp.server.approval;
+
+import java.awt.Frame;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.WindowConstants;
+
+/**
+ * The window of a request: a modal dialog on top of the other windows (server/US-000027).
+ * It looks like FlatLaf when that is on the class path, and like the best look of the JDK otherwise.
+ */
+final class ApprovalDialog {
+
+    private static boolean lookChosen;
+
+    private ApprovalDialog() {
+    }
+
+    /** Shows the request and waits for the person to decide; closing the window or Escape is deny. */
+    static Decision show(GrantRequest request) throws Exception {
+        AtomicReference<Decision> decision = new AtomicReference<>(Decision.denied());
+        SwingUtilities.invokeAndWait(() -> {
+            chooseLook();
+            JDialog dialog = new JDialog((Frame) null, "Agent access request", true);
+            ApprovalPanel panel = new ApprovalPanel(request, answer -> {
+                decision.set(answer);
+                dialog.dispose();
+            });
+            dialog.setContentPane(panel);
+            dialog.getRootPane().setDefaultButton(panel.defaultButton());
+            dialog.getRootPane().registerKeyboardAction(
+                (ActionEvent event) -> panel.closed(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+            dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+            dialog.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosing(WindowEvent event) {
+                    panel.closed();
+                }
+            });
+            dialog.setAlwaysOnTop(true);
+            dialog.setResizable(false);
+            dialog.pack();
+            dialog.setLocationRelativeTo(null);
+            dialog.setVisible(true); // modal: returns when the dialog is disposed
+        });
+        return decision.get();
+    }
+
+    /** FlatLaf if it is there, then Nimbus: the plain Swing look is not what this dialog should have. */
+    private static synchronized void chooseLook() {
+        if (lookChosen) {
+            return;
+        }
+        lookChosen = true;
+        for (String look : new String[] {"com.formdev.flatlaf.FlatLightLaf", "javax.swing.plaf.nimbus.NimbusLookAndFeel"}) {
+            try {
+                UIManager.setLookAndFeel(look);
+                return;
+            } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException | RuntimeException e) {
+                // the next one
+            }
+        }
+    }
+}

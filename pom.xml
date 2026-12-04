@@ -50,6 +50,14 @@
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
 
+        <!-- look of the approval dialog (server/US-000027); the dialog falls back to Nimbus without it -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+            <version>3.7.2</version>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- command line of the server -->
         <dependency>
             <groupId>info.picocli</groupId>
