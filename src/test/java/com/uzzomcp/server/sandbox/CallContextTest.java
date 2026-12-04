@@ -111,17 +111,17 @@ class CallContextTest {
         ToolCallback tool = SandboxTools.tool(tools, "Late", """
             Thread t = new Thread(() -> {
                 try { %s.holdUntilReleased(); } catch (Exception e) { return; }
-                %s.late = %s.describe();
+                %s.recordLate();
             });
             t.start();
             return "started";
-            """.formatted(PROBE, PROBE, PROBE));
+            """.formatted(PROBE, PROBE));
 
+        ContextProbe.reset();
         tool.call("{}", sessionContext("S1"));
         ContextProbe.release();
-        Thread.sleep(300);
 
-        then(ContextProbe.late).startsWith("S1|").endsWith("|false");
+        then(ContextProbe.awaitLate()).startsWith("S1|").endsWith("|false");
     }
 
     private static ToolContext sessionContext(String sessionId) {

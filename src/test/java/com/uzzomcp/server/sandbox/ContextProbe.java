@@ -11,6 +11,7 @@ public final class ContextProbe {
 
     private static volatile CyclicBarrier barrier;
     private static volatile CountDownLatch release = new CountDownLatch(1);
+    private static volatile CountDownLatch lateDone = new CountDownLatch(1);
 
     private ContextProbe() {
     }
@@ -35,8 +36,25 @@ public final class ContextProbe {
         release.await();
     }
 
+    /** Starts a new round of {@link #holdUntilReleased()}; a latch is never replaced while a thread waits on it. */
+    public static void reset() {
+        release = new CountDownLatch(1);
+        lateDone = new CountDownLatch(1);
+        late = null;
+    }
+
     public static void release() {
         release.countDown();
-        release = new CountDownLatch(1);
+    }
+
+    /** Called by the thread that outlived its call: what it sees now. */
+    public static void recordLate() {
+        late = describe();
+        lateDone.countDown();
+    }
+
+    public static String awaitLate() throws InterruptedException {
+        lateDone.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return late;
     }
 }
