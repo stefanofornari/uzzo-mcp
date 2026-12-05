@@ -37,7 +37,7 @@ class RegistrationControllerTest {
             return answer;
         }, grants, sessions), sessions)).build();
 
-    private org.springframework.test.web.servlet.ResultActions post(String session, String body) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions register(String session, String body) throws Exception {
         var request = post("/uzzo/register").contentType(MediaType.APPLICATION_JSON).content(body);
         if (session != null) {
             request.header("Mcp-Session-Id", session);
@@ -49,7 +49,7 @@ class RegistrationControllerTest {
     void register_over_http() throws Exception {
         sessions.touch("S1");
 
-        post("S1", BODY.formatted("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\"]"))
+        register("S1", BODY.formatted("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\"]"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.allOf(
                 org.hamcrest.Matchers.containsString("\"accepted\":true"),
@@ -62,23 +62,23 @@ class RegistrationControllerTest {
         answer = Decision.denied();
         sessions.touch("S1");
 
-        post("S1", BODY.formatted("[\"https:r:/\"]"))
+        register("S1", BODY.formatted("[\"https:r:/\"]"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("\"accepted\":false")));
     }
 
     @Test
     void no_session_is_400_and_the_person_is_not_asked() throws Exception {
-        post(null, BODY.formatted("[\"https:r:/\"]")).andExpect(status().isBadRequest());
+        register(null, BODY.formatted("[\"https:r:/\"]")).andExpect(status().isBadRequest());
         then(asked.isEmpty()).isTrue();
     }
 
     @Test
     void an_unknown_session_is_404_and_the_person_is_not_asked() throws Exception {
-        post("nope", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isNotFound());
+        register("nope", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isNotFound());
         sessions.touch("S1");
         sessions.end("S1");
-        post("S1", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isNotFound());
+        register("S1", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isNotFound());
         then(asked.isEmpty()).isTrue();
     }
 
@@ -86,11 +86,11 @@ class RegistrationControllerTest {
     void a_malformed_request_is_400_naming_the_problem() throws Exception {
         sessions.touch("S1");
 
-        post("S1", "not json").andExpect(status().isBadRequest());
-        post("S1", BODY.formatted("[\"fs:rw\"]")).andExpect(status().isBadRequest())
+        register("S1", "not json").andExpect(status().isBadRequest());
+        register("S1", BODY.formatted("[\"fs:rw\"]")).andExpect(status().isBadRequest())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("fs:rw")));
-        post("S1", "{\"id\":\"x\",\"grants\":[]}").andExpect(status().isBadRequest());
-        post("S1", BODY.formatted("\"https:r:/\"")).andExpect(status().isBadRequest());
+        register("S1", "{\"id\":\"x\",\"grants\":[]}").andExpect(status().isBadRequest());
+        register("S1", BODY.formatted("\"https:r:/\"")).andExpect(status().isBadRequest());
         then(asked.isEmpty()).isTrue();
     }
 
@@ -98,8 +98,8 @@ class RegistrationControllerTest {
     void registering_again_asks_again() throws Exception {
         sessions.touch("S1");
 
-        post("S1", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isOk());
-        post("S1", BODY.formatted("[\"http:r:/\"]")).andExpect(status().isOk());
+        register("S1", BODY.formatted("[\"https:r:/\"]")).andExpect(status().isOk());
+        register("S1", BODY.formatted("[\"http:r:/\"]")).andExpect(status().isOk());
 
         then(asked.size()).isEqualTo(2);
     }
