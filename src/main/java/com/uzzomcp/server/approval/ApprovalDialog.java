@@ -49,7 +49,12 @@ final class ApprovalDialog {
             });
             dialog.setAlwaysOnTop(true);
             dialog.setResizable(false);
-            dialog.pack();
+            // a wrapping text area knows its height only once it has a width: lay out, then size again
+            for (int pass = 0, height = -1; pass < 5 && height != panel.getPreferredSize().height; pass++) {
+                height = panel.getPreferredSize().height;
+                dialog.pack();
+                dialog.validate();
+            }
             dialog.setLocationRelativeTo(null);
             dialog.setVisible(true); // modal: returns when the dialog is disposed
         });

@@ -130,7 +130,7 @@ final class ApprovalPanel extends JPanel {
         JPanel text = new JPanel();
         text.setOpaque(false);
         text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
-        JTextArea what = wrapped(description.text(), "grant-text-" + number);
+        JTextArea what = wrapped(description.text(), "grant-text-" + number, 376);
         what.setFont(what.getFont().deriveFont(Font.BOLD));
         text.add(what);
         if (description.warning() != null) {
@@ -150,7 +150,7 @@ final class ApprovalPanel extends JPanel {
         JLabel icon = new JLabel(Icons.warning(16, WARNING_TEXT));
         icon.setVerticalAlignment(JLabel.TOP);
         warning.add(icon, BorderLayout.WEST);
-        JTextArea text = wrapped(message, "grant-warning-text-" + number);
+        JTextArea text = wrapped(message, "grant-warning-text-" + number, 334);
         text.setForeground(WARNING_TEXT);
         text.setFont(text.getFont().deriveFont(base().getSize2D() - 1f));
         warning.add(text, BorderLayout.CENTER);
@@ -205,7 +205,6 @@ final class ApprovalPanel extends JPanel {
         grant.addActionListener(event -> decide(chosen()));
         grant.putClientProperty("JButton.buttonType", "roundRect"); // FlatLaf, ignored by other looks
         deny.putClientProperty("JButton.buttonType", "roundRect");
-        grant.putClientProperty("FlatLaf.style", "default");
         grant.setPreferredSize(new Dimension(Math.max(96, grant.getPreferredSize().width), grant.getPreferredSize().height + 6));
         deny.setPreferredSize(new Dimension(Math.max(96, deny.getPreferredSize().width), deny.getPreferredSize().height + 6));
 
@@ -254,8 +253,15 @@ final class ApprovalPanel extends JPanel {
         return label;
     }
 
-    private JTextArea wrapped(String text, String name) {
-        JTextArea area = new JTextArea(text);
+    /** Text that wraps at {@code width}: its height is worked out for that width, not for the width it has when it is first sized. */
+    private JTextArea wrapped(String text, String name, int width) {
+        JTextArea area = new JTextArea(text) {
+            @Override
+            public Dimension getPreferredSize() {
+                setSize(width, Short.MAX_VALUE);
+                return new Dimension(width, super.getPreferredSize().height);
+            }
+        };
         area.setName(name);
         area.setEditable(false);
         area.setFocusable(false);
@@ -265,7 +271,6 @@ final class ApprovalPanel extends JPanel {
         area.setWrapStyleWord(true);
         area.setBorder(null);
         area.setFont(base());
-        area.setColumns(34);
         area.setAlignmentX(LEFT_ALIGNMENT);
         return area;
     }
