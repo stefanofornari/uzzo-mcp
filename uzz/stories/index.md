@@ -23,7 +23,7 @@
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
 | server/US-000020 | Log Every Tool Call with its Outcome | DONE |
 | server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | DONE |
-| server/US-000033 | Decide Each Grant of a Request on Its Own | TODO |
+| server/US-000033 | Decide Each Grant of a Request on Its Own | WIP |
 
 ## tools
 

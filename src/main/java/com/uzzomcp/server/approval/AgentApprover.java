@@ -7,5 +7,5 @@ package com.uzzomcp.server.approval;
 public interface AgentApprover {
 
     /** Blocks until the request is decided. Never throws because the answer is no: that is {@link Decision#denied()}. */
-    Decision decide(GrantRequest request);
+    Decisions decide(GrantRequest request);
 }

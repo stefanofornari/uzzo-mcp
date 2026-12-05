@@ -26,8 +26,8 @@ final class ApprovalDialog {
     }
 
     /** Shows the request and waits for the person to decide; closing the window or Escape is deny. */
-    static Decision show(GrantRequest request) throws Exception {
-        AtomicReference<Decision> decision = new AtomicReference<>(Decision.denied());
+    static Decisions show(GrantRequest request) throws Exception {
+        AtomicReference<Decisions> decision = new AtomicReference<>(Decisions.denied(request));
         SwingUtilities.invokeAndWait(() -> {
             chooseLook();
             JDialog dialog = new JDialog((Frame) null, "Agent access request", true);

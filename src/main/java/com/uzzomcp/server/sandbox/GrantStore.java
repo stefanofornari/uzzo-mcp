@@ -15,9 +15,9 @@ import java.util.function.Predicate;
  * (sandbox/US-000023).
  * <p>
  * A grant belongs to one session and is found only from a call of that session. An ended
- * grant is not found, whatever the tool does, and is removed: a CALL grant when the call
- * that used it has ended, a SESSION grant when the session ends or expires, a DURATION
- * grant when its time is over.
+ * grant is not found, whatever the tool does, and is removed: a SESSION grant when the
+ * session ends or expires, a DURATION grant when its time is over. An ASK grant stays for
+ * the session but is never found by {@link #find}: it allows nothing by itself.
  */
 public final class GrantStore {
 
@@ -68,7 +68,7 @@ public final class GrantStore {
 
     /**
      * The grant of the call's session for the resource, if there is one that has not ended.
-     * A CALL grant is bound to the first call that finds it and is found only by that call.
+     * An ASK grant is not found: the person has to be asked at each call.
      */
     public Optional<Grant> find(CallContext call, String resource) {
         return findMatching(call, grant -> grant.resource().equals(resource));
@@ -76,7 +76,7 @@ public final class GrantStore {
 
     /**
      * Like {@link #find}, for a grant chosen by a test on the grant (for example, a directory
-     * grant that covers a path). A CALL grant is bound only if it matches.
+     * grant that covers a path). An ASK grant is not found.
      */
     public synchronized Optional<Grant> findMatching(CallContext call, Predicate<Grant> matches) {
         String sessionId = call == null ? null : call.sessionId();
@@ -92,7 +92,7 @@ public final class GrantStore {
             Grant grant = it.next();
             if (hasEnded(grant)) {
                 it.remove();
-            } else if (found == null && matches.test(grant) && usableBy(grant, call)) {
+            } else if (found == null && grant.lifetime() != Lifetime.ASK && matches.test(grant)) {
                 found = grant;
             }
         }
@@ -101,23 +101,9 @@ public final class GrantStore {
 
     private boolean hasEnded(Grant grant) {
         return switch (grant.lifetime()) {
-            case CALL -> grant.boundCall() != null && !grant.boundCall().isActive();
-            case SESSION -> false; // removed when the session ends
+            case ASK, SESSION -> false; // removed when the session ends
             case DURATION -> !clock.instant().isBefore(grant.expiresAt());
         };
-    }
-
-    private boolean usableBy(Grant grant, CallContext call) {
-        if (grant.lifetime() != Lifetime.CALL) {
-            return true;
-        }
-        if (!call.isActive()) {
-            return false;
-        }
-        if (grant.boundCall() == null) {
-            grant.bindTo(call);
-        }
-        return grant.boundCall() == call;
     }
 
     /** Ends every grant of the session now (a new registration replaces the previous one). */

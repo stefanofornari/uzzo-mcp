@@ -10,6 +10,7 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.mcp.McpToolUtils;
 
 import com.uzzomcp.server.approval.Decision;
+import com.uzzomcp.server.approval.Decisions;
 import com.uzzomcp.server.sandbox.GrantStore;
 import com.uzzomcp.server.sandbox.Lifetime;
 import com.uzzomcp.server.sandbox.SessionRegistry;
@@ -24,7 +25,7 @@ class RegisterAgentCallbackTest {
     private final GrantStore grants = new GrantStore(Clock.systemUTC(), sessions);
     private Decision answer = Decision.granted(Lifetime.SESSION);
     private final RegisterAgentCallback tool =
-        new RegisterAgentCallback(new AgentRegistration(request -> answer, grants, sessions));
+        new RegisterAgentCallback(new AgentRegistration(request -> Decisions.all(request, answer), grants, sessions));
 
     private static ToolContext session(String sessionId) {
         McpSyncServerExchange exchange = org.mockito.Mockito.mock(McpSyncServerExchange.class);

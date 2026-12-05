@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.uzzomcp.server.approval.Decision;
+import com.uzzomcp.server.approval.Decisions;
 import com.uzzomcp.server.approval.GrantRequest;
 import com.uzzomcp.server.sandbox.GrantStore;
 import com.uzzomcp.server.sandbox.Lifetime;
@@ -34,7 +35,7 @@ class RegistrationControllerTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new RegistrationController(
         new AgentRegistration(request -> {
             asked.add(request);
-            return answer;
+            return Decisions.all(request, answer);
         }, grants, sessions), sessions)).build();
 
     private org.springframework.test.web.servlet.ResultActions register(String session, String body) throws Exception {

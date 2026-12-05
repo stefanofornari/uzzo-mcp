@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.uzzomcp.server.approval.Decision;
+import com.uzzomcp.server.approval.Decisions;
 import com.uzzomcp.server.approval.GrantRequest;
 import com.uzzomcp.server.sandbox.CallContext;
 import com.uzzomcp.server.sandbox.GrantStore;
@@ -28,9 +29,10 @@ class AgentRegistrationTest {
     private final GrantStore store = new GrantStore(clock, sessions);
     private final List<GrantRequest> asked = new ArrayList<>();
     private Decision answer = Decision.granted(Lifetime.SESSION);
+    private java.util.function.Function<GrantRequest, Decisions> answers = request -> Decisions.all(request, answer);
     private final AgentRegistration registration = new AgentRegistration(request -> {
         asked.add(request);
-        return answer;
+        return answers.apply(request);
     }, store, sessions);
 
     private AgentRegistration.Result register(String session, List<String> grants) {
@@ -62,6 +64,35 @@ class AgentRegistrationTest {
 
         then(result.grants().get(0).lifetime()).isEqualTo("DURATION");
         then(result.grants().get(0).expiresAt()).isEqualTo(clock.instant().plus(Duration.ofMinutes(15)));
+    }
+
+    @Test
+    void each_grant_has_its_own_decision_and_lifetime() {
+        answers = request -> new Decisions(List.of(Decision.granted(Lifetime.SESSION), Decision.granted(Lifetime.ASK)));
+        AgentRegistration.Result result = register("S1", GRANTS);
+
+        then(result.grants().get(0).lifetime()).isEqualTo("SESSION");
+        then(result.grants().get(1).lifetime()).isEqualTo("ASK");
+        then(has("S1", "fs:rw:" + BASE)).isTrue();
+        then(has("S1", "https:r:/")).isFalse(); // ASK: kept, but it allows nothing by itself
+    }
+
+    @Test
+    void one_grant_can_be_refused_and_the_other_accepted() {
+        answers = request -> new Decisions(List.of(Decision.denied(), Decision.granted(Lifetime.SESSION)));
+        AgentRegistration.Result result = register("S1", GRANTS);
+
+        then(result.grants().stream().map(AgentRegistration.GrantResult::accepted).toList()).containsExactly(false, true);
+        then(has("S1", "fs:rw:" + BASE)).isFalse();
+        then(has("S1", "https:r:/")).isTrue();
+    }
+
+    @Test
+    void a_grant_the_answer_does_not_cover_is_denied() {
+        answers = request -> new Decisions(List.of(Decision.granted(Lifetime.SESSION)));
+        AgentRegistration.Result result = register("S1", GRANTS);
+
+        then(result.grants().stream().map(AgentRegistration.GrantResult::accepted).toList()).containsExactly(true, false);
     }
 
     @Test

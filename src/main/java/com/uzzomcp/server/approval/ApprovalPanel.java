@@ -8,16 +8,17 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
@@ -30,7 +31,8 @@ import com.uzzomcp.server.sandbox.Lifetime;
 
 /**
  * What the person sees when an agent asks for grants (server/US-000027): who asks, what for in
- * plain words, for how long to allow it, and the two answers. The panel does not depend on a
+ * plain words, what to do with each (allow it never, every time, for the session or for a
+ * while: server/US-000033), and the two answers. The panel does not depend on a
  * window, so it is also tested without a display. It reports the decision once.
  * <p>
  * The agent name and id come from the agent: they are shown as they are, never as markup.
@@ -45,17 +47,33 @@ final class ApprovalPanel extends JPanel {
     private static final Color WARNING_LINE = new Color(0xEDB84A);
     private static final Color WARNING_TEXT = new Color(0x7A4B00);
 
-    private final Consumer<Decision> answer;
-    private final JRadioButton thisCall = new JRadioButton("This call only");
-    private final JRadioButton thisSession = new JRadioButton("This session");
-    private final JRadioButton forAWhile = new JRadioButton("For");
-    private final JSpinner minutes = new JSpinner(new SpinnerNumberModel(DEFAULT_MINUTES, 1, MAX_MINUTES, 1));
+    /** What the person can choose for a grant. */
+    enum Choice {
+        DONT("Don't allow"), ASK("Ask me every time"), SESSION("This session"), DURATION("For a number of minutes");
+
+        private final String label;
+
+        Choice(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private final GrantRequest request;
+    private final Consumer<Decisions> answer;
+    private final List<JComboBox<Choice>> choices = new ArrayList<>();
+    private final List<JSpinner> minutes = new ArrayList<>();
     private final JButton deny = new JButton("Deny");
     private final JButton grant = new JButton("Grant");
     private boolean answered;
 
-    ApprovalPanel(GrantRequest request, Consumer<Decision> answer) {
+    ApprovalPanel(GrantRequest request, Consumer<Decisions> answer) {
         super(new BorderLayout());
+        this.request = request;
         this.answer = answer;
         setName("approval");
         setBackground(Color.WHITE);
@@ -73,10 +91,6 @@ final class ApprovalPanel extends JPanel {
             body.add(card(GrantDescription.of(resource), number++));
             body.add(Box.createVerticalStrut(8));
         }
-        body.add(Box.createVerticalStrut(10));
-        body.add(sectionTitle("Allow it"));
-        body.add(Box.createVerticalStrut(6));
-        body.add(lifetimes());
         add(body, BorderLayout.CENTER);
         add(buttons(), BorderLayout.SOUTH);
     }
@@ -137,6 +151,8 @@ final class ApprovalPanel extends JPanel {
             text.add(Box.createVerticalStrut(8));
             text.add(warning(description.warning(), number));
         }
+        text.add(Box.createVerticalStrut(10));
+        text.add(chooser(number));
         card.add(text, BorderLayout.CENTER);
         return card;
     }
@@ -157,51 +173,38 @@ final class ApprovalPanel extends JPanel {
         return warning;
     }
 
-    private JComponent lifetimes() {
-        thisCall.setName("lifetime-call");
-        thisSession.setName("lifetime-session");
-        forAWhile.setName("lifetime-duration");
-        minutes.setName("minutes");
-        ButtonGroup group = new ButtonGroup();
-        for (JRadioButton button : new JRadioButton[] {thisCall, thisSession, forAWhile}) {
-            group.add(button);
-            button.setOpaque(false);
-            button.setAlignmentX(LEFT_ALIGNMENT);
-        }
-        thisCall.setSelected(true); // the narrowest, so the person has to choose more
-        minutes.setEnabled(false);
-        ((JSpinner.DefaultEditor) minutes.getEditor()).getTextField().setColumns(4);
-        forAWhile.addActionListener(event -> minutes.setEnabled(true));
-        thisCall.addActionListener(event -> minutes.setEnabled(false));
-        thisSession.addActionListener(event -> minutes.setEnabled(false));
+    /** The choice for one grant: what it allows and, for a duration, how many minutes. */
+    private JComponent chooser(int number) {
+        JComboBox<Choice> choice = new JComboBox<>(Choice.values());
+        choice.setName("choice-" + number);
+        choice.setSelectedItem(Choice.ASK); // the narrowest that works: nothing is allowed silently
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(DEFAULT_MINUTES, 1, MAX_MINUTES, 1));
+        spinner.setName("minutes-" + number);
+        ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(4);
+        spinner.setEnabled(false);
+        choice.addActionListener(event -> spinner.setEnabled(choice.getSelectedItem() == Choice.DURATION));
+        choices.add(choice);
+        minutes.add(spinner);
 
-        JPanel duration = new JPanel();
-        duration.setOpaque(false);
-        duration.setLayout(new BoxLayout(duration, BoxLayout.X_AXIS));
-        duration.setAlignmentX(LEFT_ALIGNMENT);
-        duration.add(forAWhile);
-        duration.add(Box.createHorizontalStrut(6));
-        duration.add(minutes);
-        duration.add(Box.createHorizontalStrut(6));
-        JLabel unit = literal("minutes (max 24 h)", "minutes-unit");
+        JPanel row = new JPanel();
+        row.setOpaque(false);
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        row.add(choice);
+        row.add(Box.createHorizontalStrut(8));
+        row.add(spinner);
+        row.add(Box.createHorizontalStrut(6));
+        JLabel unit = literal("min (max 24 h)", "minutes-unit-" + number);
         unit.setForeground(muted());
-        duration.add(unit);
-        duration.add(Box.createHorizontalGlue());
-
-        JPanel panel = new JPanel();
-        panel.setOpaque(false);
-        panel.setAlignmentX(LEFT_ALIGNMENT);
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.add(thisCall);
-        panel.add(thisSession);
-        panel.add(duration);
-        return panel;
+        row.add(unit);
+        row.add(Box.createHorizontalGlue());
+        return row;
     }
 
     private JComponent buttons() {
         deny.setName("deny");
         grant.setName("grant");
-        deny.addActionListener(event -> decide(Decision.denied()));
+        deny.addActionListener(event -> decide(Decisions.denied(request)));
         grant.addActionListener(event -> decide(chosen()));
         grant.putClientProperty("JButton.buttonType", "roundRect"); // FlatLaf, ignored by other looks
         deny.putClientProperty("JButton.buttonType", "roundRect");
@@ -219,19 +222,24 @@ final class ApprovalPanel extends JPanel {
         return row;
     }
 
-    /** The decision the controls say: always with a limit, and never more than 24 hours. */
-    private Decision chosen() {
-        if (thisSession.isSelected()) {
-            return Decision.granted(Lifetime.SESSION);
+    /** The decisions the controls say: always with a limit, and never more than 24 hours. */
+    private Decisions chosen() {
+        List<Decision> decisions = new ArrayList<>();
+        for (int i = 0; i < choices.size(); i++) {
+            decisions.add(switch ((Choice) choices.get(i).getSelectedItem()) {
+                case DONT -> Decision.denied();
+                case ASK -> Decision.granted(Lifetime.ASK);
+                case SESSION -> Decision.granted(Lifetime.SESSION);
+                case DURATION -> {
+                    long value = ((Number) minutes.get(i).getValue()).longValue();
+                    yield Decision.grantedFor(Duration.ofMinutes(Math.max(1, Math.min(MAX_MINUTES, value))));
+                }
+            });
         }
-        if (forAWhile.isSelected()) {
-            long value = ((Number) minutes.getValue()).longValue();
-            return Decision.grantedFor(Duration.ofMinutes(Math.max(1, Math.min(MAX_MINUTES, value))));
-        }
-        return Decision.granted(Lifetime.CALL);
+        return new Decisions(decisions);
     }
 
-    private void decide(Decision decision) {
+    private void decide(Decisions decision) {
         if (!answered) {
             answered = true;
             answer.accept(decision);
@@ -240,7 +248,7 @@ final class ApprovalPanel extends JPanel {
 
     /** Closing the window is an answer too, and it is no. */
     void closed() {
-        decide(Decision.denied());
+        decide(Decisions.denied(request));
     }
 
     /** A label that shows its text as it is, even when it looks like HTML. */

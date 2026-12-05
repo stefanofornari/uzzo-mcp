@@ -30,7 +30,7 @@ class SwingAgentApproverTest {
             throw new AssertionError("must not be shown");
         }, () -> true);
 
-        then(approver.decide(request("UzzoCoder")).granted()).isFalse();
+        then(approver.decide(request("UzzoCoder")).get(0).granted()).isFalse();
         then(output.getAll()).contains("WARN").contains("UzzoCoder").contains("no display");
     }
 
@@ -41,18 +41,18 @@ class SwingAgentApproverTest {
             if (fail[0]) {
                 throw new java.awt.HeadlessException("no X");
             }
-            return Decision.granted(Lifetime.SESSION);
+            return Decisions.all(r, Decision.granted(Lifetime.SESSION));
         }, () -> false);
 
-        then(approver.decide(request("A")).granted()).isFalse();
+        then(approver.decide(request("A")).get(0).granted()).isFalse();
         then(output.getAll()).contains("could not be shown");
         fail[0] = false;
-        then(approver.decide(request("B"))).isEqualTo(Decision.granted(Lifetime.SESSION));
+        then(approver.decide(request("B")).get(0)).isEqualTo(Decision.granted(Lifetime.SESSION));
     }
 
     @Test
     void a_name_with_line_breaks_stays_on_one_log_line(CapturedOutput output) {
-        SwingAgentApprover approver = new SwingAgentApprover(r -> Decision.denied(), () -> true);
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), () -> true);
         approver.decide(request("Evil\nINFO fake line"));
 
         then(output.getAll()).doesNotContain("Evil\nINFO");
@@ -70,12 +70,12 @@ class SwingAgentApproverTest {
                 answerFirst.await();
             }
             shown.add("end " + r.agentName());
-            return Decision.granted(Lifetime.CALL);
+            return Decisions.all(r, Decision.granted(Lifetime.ASK));
         }, () -> false);
 
-        CompletableFuture<Decision> first = CompletableFuture.supplyAsync(() -> approver.decide(request("first")));
+        CompletableFuture<Decisions> first = CompletableFuture.supplyAsync(() -> approver.decide(request("first")));
         then(firstShown.await(5, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<Decision> second = CompletableFuture.supplyAsync(() -> approver.decide(request("second")));
+        CompletableFuture<Decisions> second = CompletableFuture.supplyAsync(() -> approver.decide(request("second")));
         Thread.sleep(200);
         then(shown).containsExactly("start first"); // the second waits
 

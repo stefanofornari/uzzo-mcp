@@ -19,7 +19,7 @@ public final class SwingAgentApprover implements AgentApprover {
     /** Shows a request and returns the decision of the person. */
     @FunctionalInterface
     interface Presenter {
-        Decision present(GrantRequest request) throws Exception;
+        Decisions present(GrantRequest request) throws Exception;
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(SwingAgentApprover.class);
@@ -43,10 +43,10 @@ public final class SwingAgentApprover implements AgentApprover {
     }
 
     @Override
-    public Decision decide(GrantRequest request) {
+    public Decisions decide(GrantRequest request) {
         if (headless.getAsBoolean()) {
             LOG.warn("Request of agent '{}' denied: no display to show the dialog on", printable(request.agentName()));
-            return Decision.denied();
+            return Decisions.denied(request);
         }
         try {
             return queue.submit(() -> presenter.present(request)).get();
@@ -57,7 +57,7 @@ public final class SwingAgentApprover implements AgentApprover {
             LOG.warn("Request of agent '{}' denied: the dialog could not be shown: {}", printable(request.agentName()),
                 String.valueOf(e.getCause() == null ? e : e.getCause()));
         }
-        return Decision.denied();
+        return Decisions.denied(request);
     }
 
     /** The name of an agent is untrusted: no line breaks or control characters in the log. */

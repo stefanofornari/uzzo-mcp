@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.uzzomcp.server.approval.AgentApprover;
 import com.uzzomcp.server.approval.Decision;
+import com.uzzomcp.server.approval.Decisions;
 import com.uzzomcp.server.approval.GrantRequest;
 import com.uzzomcp.server.sandbox.Grant;
 import com.uzzomcp.server.sandbox.GrantStore;
@@ -72,13 +73,15 @@ public final class AgentRegistration {
             }
         }
 
-        Decision decision = wanted.isEmpty() ? Decision.denied() : approver.decide(new GrantRequest(name, agentId, wanted));
+        Decisions decisions = wanted.isEmpty() ? null : approver.decide(new GrantRequest(name, agentId, wanted));
 
         synchronized (this) { // the new registration replaces the previous one, whatever the answer
             grants.revoke(sessionId);
             agents.put(sessionId, new Agent(name, agentId, base));
             List<GrantResult> results = new ArrayList<>();
-            for (String grant : wanted) {
+            for (int i = 0; i < wanted.size(); i++) {
+                String grant = wanted.get(i);
+                Decision decision = decisions.get(i);
                 if (decision.granted()) {
                     Grant added = grants.add(sessionId, grant, decision.lifetime(), decision.duration());
                     results.add(new GrantResult(grant, true, added.lifetime().name(), added.expiresAt()));

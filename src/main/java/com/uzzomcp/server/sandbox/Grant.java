@@ -14,7 +14,6 @@ public final class Grant {
     private final String resource;
     private final Lifetime lifetime;
     private final Instant expiresAt; // DURATION only
-    private CallContext boundCall; // CALL only: the first call that used the grant
 
     Grant(String sessionId, String resource, Lifetime lifetime, Instant expiresAt) {
         this.sessionId = sessionId;
@@ -38,13 +37,5 @@ public final class Grant {
     /** When a DURATION grant ends; null for the other lifetimes. */
     public Instant expiresAt() {
         return expiresAt;
-    }
-
-    CallContext boundCall() {
-        return boundCall;
-    }
-
-    void bindTo(CallContext call) {
-        this.boundCall = call;
     }
 }

@@ -137,10 +137,9 @@ class DirectoryGrantsTest {
     }
 
     @Test
-    void a_call_grant_covers_only_the_call_that_used_it() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.CALL);
+    void an_ask_grant_allows_nothing_by_itself() throws Exception {
+        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
 
-        then(read("S1", project.resolve("src/Main.java"))).isEqualTo("class Main {}");
         thenThrownBy(() -> read("S1", project.resolve("src/Main.java"))).hasMessageContaining("denied");
     }
 

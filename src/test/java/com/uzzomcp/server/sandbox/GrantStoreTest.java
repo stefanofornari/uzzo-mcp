@@ -17,37 +17,23 @@ class GrantStoreTest {
     private final GrantStore grants = new GrantStore(clock, sessions);
 
     @Test
-    void a_call_grant_ends_with_the_call() {
-        grants.add("S1", DIR, Lifetime.CALL);
+    void an_ask_grant_is_kept_but_allows_nothing_by_itself() {
+        grants.add("S1", DIR, Lifetime.ASK);
 
         try (CallContext call = CallContext.begin("S1", null, "c1")) {
-            then(grants.find(call, DIR)).isPresent();
-            then(grants.find(call, DIR)).isPresent(); // the same call finds it again
-        }
-        try (CallContext next = CallContext.begin("S1", null, "c2")) {
-            then(grants.find(next, DIR)).isEmpty();
+            then(grants.find(call, DIR)).isEmpty();
         }
     }
 
     @Test
-    void a_call_grant_is_for_the_first_call_that_uses_it_only() {
-        grants.add("S1", DIR, Lifetime.CALL);
+    void an_ask_grant_ends_with_its_session() {
+        Grant ask = grants.add("S1", DIR, Lifetime.ASK);
 
-        try (CallContext first = CallContext.begin("S1", null, "c1")) {
-            then(grants.find(first, DIR)).isPresent();
-            try (CallContext other = CallContext.begin("S1", null, "c2")) {
-                then(grants.find(other, DIR)).isEmpty();
-            }
+        then(ask.lifetime()).isEqualTo(Lifetime.ASK);
+        sessions.end("S1");
+        try (CallContext call = CallContext.begin("S1", null, "c1")) {
+            then(grants.find(call, DIR)).isEmpty();
         }
-    }
-
-    @Test
-    void a_call_grant_is_not_found_by_a_call_that_has_ended() {
-        grants.add("S1", DIR, Lifetime.CALL);
-        CallContext call = CallContext.begin("S1", null, "c1");
-        call.close(); // a thread that outlives its call still holds this context
-
-        then(grants.find(call, DIR)).isEmpty();
     }
 
     @Test
