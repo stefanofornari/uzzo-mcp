@@ -78,7 +78,19 @@ public final class GrantStore {
      * Like {@link #find}, for a grant chosen by a test on the grant (for example, a directory
      * grant that covers a path). An ASK grant is not found.
      */
-    public synchronized Optional<Grant> findMatching(CallContext call, Predicate<Grant> matches) {
+    public Optional<Grant> findMatching(CallContext call, Predicate<Grant> matches) {
+        return lookup(call, matches, false);
+    }
+
+    /**
+     * The ASK grant of the call's session that matches, if any: the sandbox asks the person before
+     * it lets the call use it (sandbox/US-000034).
+     */
+    public Optional<Grant> findAsking(CallContext call, Predicate<Grant> matches) {
+        return lookup(call, matches, true);
+    }
+
+    private synchronized Optional<Grant> lookup(CallContext call, Predicate<Grant> matches, boolean asking) {
         String sessionId = call == null ? null : call.sessionId();
         if (!sessions.isActive(sessionId)) { // may end the session and so remove its grants
             return Optional.empty();
@@ -92,7 +104,7 @@ public final class GrantStore {
             Grant grant = it.next();
             if (hasEnded(grant)) {
                 it.remove();
-            } else if (found == null && grant.lifetime() != Lifetime.ASK && matches.test(grant)) {
+            } else if (found == null && (grant.lifetime() == Lifetime.ASK) == asking && matches.test(grant)) {
                 found = grant;
             }
         }

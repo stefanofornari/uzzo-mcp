@@ -28,9 +28,12 @@ final class JarToolCallback implements ToolCallback {
     private final Method method;
     private final ToolDefinition definition;
     private final SessionRegistry sessions;
+    private final AgentRegistration agents;
 
-    JarToolCallback(Object instance, Method method, String name, String description, SessionRegistry sessions) {
+    JarToolCallback(Object instance, Method method, String name, String description, SessionRegistry sessions,
+            AgentRegistration agents) {
         this.sessions = sessions;
+        this.agents = agents;
         this.instance = instance;
         this.method = method;
         this.definition = ToolDefinition.builder()
@@ -71,7 +74,9 @@ final class JarToolCallback implements ToolCallback {
             sessions.touch(sessionId);
         }
 
-        try (CallContext ignored = CallContext.begin(sessionId, null, UUID.randomUUID().toString())) {
+        AgentRegistration.Agent agent = agents == null ? null : agents.agent(sessionId).orElse(null);
+        try (CallContext ignored = CallContext.begin(sessionId, agent == null ? null : agent.id(),
+                UUID.randomUUID().toString(), agent == null ? null : agent.name(), name)) {
             Object result = method.invoke(instance);
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();

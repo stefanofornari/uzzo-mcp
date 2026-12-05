@@ -62,7 +62,7 @@ final class ApprovalDialog {
     }
 
     /** FlatLaf if it is there, then Nimbus: the plain Swing look is not what this dialog should have. */
-    private static synchronized void chooseLook() {
+    static synchronized void chooseLook() {
         if (lookChosen) {
             return;
         }

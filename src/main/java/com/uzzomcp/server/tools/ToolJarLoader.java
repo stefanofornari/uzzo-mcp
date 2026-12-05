@@ -35,6 +35,7 @@ public final class ToolJarLoader {
 
     private final Path directory;
     private final SessionRegistry sessions;
+    private final AgentRegistration agents;
 
     public ToolJarLoader(Path directory) {
         this(directory, null);
@@ -42,8 +43,17 @@ public final class ToolJarLoader {
 
     /** The sessions are touched by every call of a tool (sandbox/US-000023); null for none. */
     public ToolJarLoader(Path directory, SessionRegistry sessions) {
+        this(directory, sessions, null);
+    }
+
+    /**
+     * The agents say which agent, if any, a call comes from: its id and name go into the call
+     * context (sandbox/US-000034); null for none.
+     */
+    public ToolJarLoader(Path directory, SessionRegistry sessions, AgentRegistration agents) {
         this.directory = directory;
         this.sessions = sessions;
+        this.agents = agents;
     }
 
     /** Scans the tools directory once and returns the tools found. */
@@ -128,7 +138,7 @@ public final class ToolJarLoader {
                     instance = newInstance(type);
                 }
                 method.setAccessible(true);
-                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name), sessions));
+                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name), sessions, agents));
                 LOG.info("Registered tool {} from {}", name, jar.getFileName());
             }
         } catch (Throwable e) {

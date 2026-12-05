@@ -300,7 +300,7 @@ final class ApprovalPanel extends JPanel {
     }
 
     /** A rounded box. */
-    private static final class Card extends JPanel {
+    static final class Card extends JPanel {
 
         private final Color fill;
         private final Color line;

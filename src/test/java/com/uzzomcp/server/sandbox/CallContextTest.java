@@ -129,4 +129,16 @@ class CallContextTest {
         when(exchange.sessionId()).thenReturn(sessionId);
         return new ToolContext(Map.of(McpToolUtils.TOOL_CONTEXT_MCP_EXCHANGE_KEY, exchange));
     }
+
+    @Test
+    void the_context_can_carry_the_agent_and_the_tool_name() {
+        try (CallContext call = CallContext.begin("S1", "id", "c1", "UzzoCoder", "WebFetch")) {
+            then(call.agentName()).isEqualTo("UzzoCoder");
+            then(call.toolName()).isEqualTo("WebFetch");
+        }
+        try (CallContext call = CallContext.begin("S1", null, "c2")) {
+            then(call.agentName()).isNull();
+            then(call.toolName()).isNull();
+        }
+    }
 }

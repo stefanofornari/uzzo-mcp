@@ -1,0 +1,9 @@
+# Notes — sandbox/US-000034
+
+1. In `SandboxSecurityManager`, `covered(grants, call, matches)` is the one place where an operation is judged against the grants of a session: a normal grant covers it, otherwise an `ASK` grant that matches (`GrantStore.findAsking`) covers it only if the person allows. File and internet checks both use it.
+2. The answer is kept in the `CallContext` (`answers`, a future per grant resource). The first thread of the call that needs the grant asks and the others of the same call wait on that future, so one dialog serves them; a denial is kept too. An ended call is never asked (a thread that outlives its call is denied).
+3. The approver is `ToolAccessApprover`, published through `ActiveGrants.useApprover` like the grant store (the manager is installed before Spring). `SwingAgentApprover` implements both approver interfaces and shares one queue thread, so a question and a registration never show at once. That thread is started when the approver is created, not by the first question, because a thread inherits the call context of its creator.
+4. The call context carries the agent name and the tool name (`CallContext.begin(..., agentName, toolName)`), filled by `JarToolCallback` from `AgentRegistration`; the agent id is now filled too.
+5. The question is never shown for operations checked with no call context (the `HttpClient` threads), so redirects stay denied (`ToolDomainPolicy`).
+6. Risk, accepted: the tool thread waits inside a permission check. If that check runs inside a JDK static initialiser, the class stays locked until the person answers, and another thread that needs the class waits too. The dialog code itself needs none of the classes the sandbox checks for, so it does not deadlock with it.
+7. The dialog of the question (`AskDialog`) has no unit tests, like the others; the behaviour of the sandbox is tested with a fake approver in `AskEveryTimeTest`.

@@ -49,7 +49,7 @@
 | sandbox/US-000023 | Limit the Lifetime of Every Grant | DONE |
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
-| sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | TODO |
+| sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | WIP |
 
 ## discovery
 

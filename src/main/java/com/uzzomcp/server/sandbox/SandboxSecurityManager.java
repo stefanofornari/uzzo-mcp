@@ -86,6 +86,8 @@ public final class SandboxSecurityManager extends SecurityManager {
         FileGrant.canonical(Path.of("."));
         new GrantStore(java.time.Clock.systemUTC(), new SessionRegistry(java.time.Clock.systemUTC(), SessionRegistry.DEFAULT_IDLE_TIMEOUT))
             .findMatching(null, grant -> false);
+        ToolAccessApprover.class.getName();
+        new java.util.concurrent.CompletableFuture<Boolean>().complete(Boolean.TRUE);
         Lifetime.values();
         Grant.class.getName();
     }
@@ -204,8 +206,8 @@ public final class SandboxSecurityManager extends SecurityManager {
                 case "write", "delete" -> FileGrant.Access.WRITE;
                 default -> null; // execute
             };
-            if (access == null || grants.findMatching(call, grant -> FileGrant.parse(grant.resource())
-                    .map(g -> g.allows(target.get(), access)).orElse(false)).isEmpty()) {
+            if (access == null || !covered(grants, call, grant -> FileGrant.parse(grant.resource())
+                    .map(g -> g.allows(target.get(), access)).orElse(false))) {
                 return false;
             }
         }
@@ -307,8 +309,53 @@ public final class SandboxSecurityManager extends SecurityManager {
     private boolean hasInternetGrant(InternetGrant kind) {
         GrantStore grants = ActiveGrants.get();
         CallContext call = CallContext.current().orElse(null);
-        return grants != null && call != null && grants.findMatching(call,
-            grant -> InternetGrant.parse(grant.resource()).filter(g -> kind == null || g == kind).isPresent()).isPresent();
+        return grants != null && call != null && covered(grants, call,
+            grant -> InternetGrant.parse(grant.resource()).filter(g -> kind == null || g == kind).isPresent());
+    }
+
+    /**
+     * Does a grant of the call's session cover the operation? An ASK grant covers it only if the
+     * person allows it, asked once per call and grant (sandbox/US-000034).
+     */
+    private boolean covered(GrantStore grants, CallContext call, java.util.function.Predicate<Grant> matches) {
+        if (grants.findMatching(call, matches).isPresent()) {
+            return true;
+        }
+        Optional<Grant> ask = grants.findAsking(call, matches);
+        return ask.isPresent() && askThePerson(call, ask.get().resource());
+    }
+
+    /**
+     * The first thread of a call that needs the grant asks, the others of the same call wait for that
+     * answer; a denial lasts for the call too. Without an approver, or for a call that has ended, the
+     * answer is no.
+     */
+    private boolean askThePerson(CallContext call, String resource) {
+        ToolAccessApprover approver = ActiveGrants.approver();
+        if (approver == null || !call.isActive()) {
+            return false;
+        }
+        java.util.concurrent.CompletableFuture<Boolean> mine = new java.util.concurrent.CompletableFuture<>();
+        java.util.concurrent.CompletableFuture<Boolean> known = call.answers().putIfAbsent(resource, mine);
+        if (known == null) {
+            boolean allowed = false;
+            try {
+                allowed = approver.allow(call, resource);
+            } catch (RuntimeException e) {
+                allowed = false;
+            } finally {
+                mine.complete(allowed);
+            }
+            return allowed;
+        }
+        try {
+            return known.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.util.concurrent.ExecutionException e) {
+            return false;
+        }
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.uzzomcp.server.sandbox;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Who a restricted operation belongs to: the MCP session, the agent registered in it (if
@@ -19,19 +21,34 @@ public final class CallContext implements AutoCloseable {
     private final String sessionId;
     private final String agentId;
     private final String callId;
+    private final String agentName;
+    private final String toolName;
     private final CallContext previous;
+    /** What the person answered for this call, by grant (sandbox/US-000034). */
+    private final ConcurrentHashMap<String, CompletableFuture<Boolean>> answers = new ConcurrentHashMap<>();
     private volatile boolean ended;
 
-    private CallContext(String sessionId, String agentId, String callId, CallContext previous) {
+    private CallContext(String sessionId, String agentId, String callId, String agentName, String toolName,
+            CallContext previous) {
         this.sessionId = sessionId;
         this.agentId = agentId;
         this.callId = callId;
+        this.agentName = agentName;
+        this.toolName = toolName;
         this.previous = previous;
     }
 
     /** Starts the context of a call on the current thread; close it when the call ends. */
     public static CallContext begin(String sessionId, String agentId, String callId) {
-        CallContext context = new CallContext(sessionId, agentId, callId, CURRENT.get());
+        return begin(sessionId, agentId, callId, null, null);
+    }
+
+    /**
+     * Starts the context of a call, with the name of the agent and of the tool, for the questions
+     * the person is asked during the call (sandbox/US-000034).
+     */
+    public static CallContext begin(String sessionId, String agentId, String callId, String agentName, String toolName) {
+        CallContext context = new CallContext(sessionId, agentId, callId, agentName, toolName, CURRENT.get());
         CURRENT.set(context);
         return context;
     }
@@ -53,6 +70,20 @@ public final class CallContext implements AutoCloseable {
 
     public String callId() {
         return callId;
+    }
+
+    /** The name of the agent registered in the session, or null. */
+    public String agentName() {
+        return agentName;
+    }
+
+    /** The name of the tool being called, or null. */
+    public String toolName() {
+        return toolName;
+    }
+
+    ConcurrentHashMap<String, CompletableFuture<Boolean>> answers() {
+        return answers;
     }
 
     /** False once the call has ended: grants limited to the call no longer apply. */

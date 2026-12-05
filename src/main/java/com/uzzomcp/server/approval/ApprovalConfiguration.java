@@ -1,5 +1,6 @@
 package com.uzzomcp.server.approval;
 
+import com.uzzomcp.server.sandbox.ActiveGrants;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,8 @@ class ApprovalConfiguration {
     @Bean
     @ConditionalOnMissingBean(AgentApprover.class)
     AgentApprover agentApprover() {
-        return new SwingAgentApprover();
+        SwingAgentApprover approver = new SwingAgentApprover();
+        ActiveGrants.useApprover(approver); // also asked when a tool uses an ask-every-time grant (sandbox/US-000034)
+        return approver;
     }
 }

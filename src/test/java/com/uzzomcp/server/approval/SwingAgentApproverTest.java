@@ -84,4 +84,42 @@ class SwingAgentApproverTest {
         second.get(5, TimeUnit.SECONDS);
         then(shown).containsExactly("start first", "end first", "start second", "end second");
     }
+
+    private static com.uzzomcp.server.sandbox.CallContext call() {
+        return com.uzzomcp.server.sandbox.CallContext.begin("S1", "id", "c1", "UzzoCoder", "WebFetch");
+    }
+
+    @Test
+    void a_question_about_a_call_is_shown_and_answered() {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r),
+            (call, resource) -> call.toolName().equals("WebFetch") && resource.equals("https:r:/"), () -> false);
+
+        try (var call = call()) {
+            then(approver.allow(call, "https:r:/")).isTrue();
+            then(approver.allow(call, "http:r:/")).isFalse();
+        }
+    }
+
+    @Test
+    void without_a_display_a_question_about_a_call_is_denied_with_a_warning(CapturedOutput output) {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), (call, resource) -> {
+            throw new AssertionError("must not be shown");
+        }, () -> true);
+
+        try (var call = call()) {
+            then(approver.allow(call, "https:r:/")).isFalse();
+        }
+        then(output.getAll()).contains("WARN").contains("WebFetch").contains("no display");
+    }
+
+    @Test
+    void when_the_question_cannot_be_shown_it_is_denied() {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), (call, resource) -> {
+            throw new java.awt.HeadlessException("no X");
+        }, () -> false);
+
+        try (var call = call()) {
+            then(approver.allow(call, "https:r:/")).isFalse();
+        }
+    }
 }

@@ -10,6 +10,7 @@ package com.uzzomcp.server.sandbox;
 public final class ActiveGrants {
 
     private static volatile GrantStore store;
+    private static volatile ToolAccessApprover approver;
 
     private ActiveGrants() {
     }
@@ -18,8 +19,18 @@ public final class ActiveGrants {
         store = grants;
     }
 
+    /** Who is asked when a tool uses an ASK grant; with none, such a grant allows nothing. */
+    public static void useApprover(ToolAccessApprover toolAccessApprover) {
+        approver = toolAccessApprover;
+    }
+
     public static void clear() {
         store = null;
+        approver = null;
+    }
+
+    static ToolAccessApprover approver() {
+        return approver;
     }
 
     static GrantStore get() {

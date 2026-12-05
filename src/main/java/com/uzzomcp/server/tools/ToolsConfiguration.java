@@ -23,8 +23,8 @@ class ToolsConfiguration {
 
     @Bean
     ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
-            SessionRegistry sessions) {
-        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions).load();
+            SessionRegistry sessions, AgentRegistration agents) {
+        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents).load();
         return () -> tools.toArray(new ToolCallback[0]);
     }
 
