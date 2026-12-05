@@ -29,7 +29,7 @@ class McpClientsTest {
         try (RunningServer server = RunningServer.start(one, "Echo");
              McpClient client = McpClients.connect(server.url())) {
 
-            then(names(client.listTools())).containsExactly("Echo");
+            then(names(client.listTools())).containsExactlyInAnyOrder("register_agent", "Echo");
         }
     }
 
@@ -88,7 +88,7 @@ class McpClientsTest {
             then(found.stream().filter(s -> s.port() == first.port())).hasSize(1);
 
             try (McpClient client = McpClients.connect(chosen)) {
-                then(names(client.listTools())).containsExactly("Other");
+                then(names(client.listTools())).containsExactlyInAnyOrder("register_agent", "Other");
             }
         }
     }

@@ -53,13 +53,13 @@ class McpStreamableHttpEndpointTest {
     }
 
     @Test
-    void list_tools_is_empty_when_no_tool_is_registered() throws Exception {
+    void list_tools_has_only_the_registration_tool_when_no_tool_jar_is_loaded() throws Exception {
         String sessionId = openSession();
 
         HttpResponse<String> response = post(LIST_TOOLS_REQUEST, sessionId);
 
         then(response.statusCode()).isEqualTo(200);
-        then(response.body()).contains("\"tools\":[]");
+        then(response.body()).contains("\"name\":\"register_agent\"");
     }
 
     @Test

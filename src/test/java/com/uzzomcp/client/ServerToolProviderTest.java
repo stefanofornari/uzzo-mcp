@@ -72,7 +72,7 @@ class ServerToolProviderTest {
             String answer = assistant(model, provider).chat("say hello");
 
             then(answer).isEqualTo("The tool said: hello from the jar");
-            then(model.offeredTools()).containsExactly("Echo");
+            then(model.offeredTools()).containsExactlyInAnyOrder("register_agent", "Echo");
         }
     }
 
@@ -131,7 +131,7 @@ class ServerToolProviderTest {
                 String answer = assistant(model, provider).chat("who are you");
 
                 then(answer).isEqualTo("The tool said: I am Other");
-                then(model.offeredTools()).containsExactly("Other");
+                then(model.offeredTools()).containsExactlyInAnyOrder("register_agent", "Other");
             }
             then(first.running()).isTrue();
         }
