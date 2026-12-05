@@ -139,7 +139,7 @@ class ServerUnderSandboxTest {
             GrantStore grants = context.getBean(GrantStore.class);
             HttpClient client = HttpClient.newHttpClient();
             String session = openSession(client, port);
-            then(sessions.isActive(session)).isFalse(); // known only once it is used
+            then(sessions.isActive(session)).isTrue(); // known as soon as the server has accepted the request that opens it
 
             call(client, port, session, "Echo", 2);
             grants.add(session, "fs:ro:/home/ste", Lifetime.SESSION);
