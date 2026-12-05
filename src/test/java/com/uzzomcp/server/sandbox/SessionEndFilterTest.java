@@ -36,6 +36,30 @@ class SessionEndFilterTest {
     }
 
     @Test
+    void a_request_the_server_accepts_makes_the_session_known() throws Exception {
+        filter(request("POST", "/mcp", "S9"));
+
+        then(sessions.isActive("S9")).isTrue();
+    }
+
+    @Test
+    void the_request_that_opens_a_session_makes_it_known() throws Exception {
+        MockHttpServletRequest open = request("POST", "/mcp", null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(open, response, (req, res) -> ((MockHttpServletResponse) res).setHeader("Mcp-Session-Id", "S10"));
+
+        then(sessions.isActive("S10")).isTrue();
+    }
+
+    @Test
+    void a_refused_request_does_not_make_a_session_known() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request("POST", "/mcp", "S11"), response, (req, res) -> ((MockHttpServletResponse) res).setStatus(404));
+
+        then(sessions.isActive("S11")).isFalse();
+    }
+
+    @Test
     void other_requests_do_not_end_the_session() throws Exception {
         sessions.touch("S1");
 

@@ -14,7 +14,7 @@
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | DONE |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | DONE |
 | transport/US-000018 | Start the Server from a Distribution Package | DONE |
-| transport/US-000030 | Register an Agent over HTTP Without the Model | TODO |
+| transport/US-000030 | Register an Agent over HTTP Without the Model | WIP |
 
 ## server
 

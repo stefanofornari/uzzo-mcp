@@ -24,10 +24,10 @@ final class RegisterAgentCallback implements ToolCallback {
         {"type":"object","properties":{
           "name":{"type":"string","description":"Name of the agent, for example UzzoCoder"},
           "id":{"type":"string","description":"Id of the agent, a UUID"},
-          "baseDirectory":{"type":"string","description":"Absolute path of the base directory of the agent's project"},
+          "basedir":{"type":"string","description":"Absolute path of the base directory of the agent's project"},
           "grants":{"type":"array","items":{"type":"string"},
             "description":"Requested grants: fs:ro:<dir>, fs:rw:<dir>, http:<r|w|rw>:/ or https:<r|w|rw>:/"}
-        },"required":["name","id","baseDirectory","grants"],"additionalProperties":false}""";
+        },"required":["name","id","basedir","grants"],"additionalProperties":false}""";
 
     private final AgentRegistration registration;
     private final ToolDefinition definition = ToolDefinition.builder()
@@ -62,7 +62,7 @@ final class RegisterAgentCallback implements ToolCallback {
             throw new IllegalArgumentException("The grants must be a list of strings");
         }
         AgentRegistration.Result result = registration.register(sessionId(toolContext),
-            text(input, "name"), text(input, "id"), text(input, "baseDirectory"), grants);
+            text(input, "name"), text(input, "id"), text(input, "basedir"), grants);
         return JsonParser.toJson(result);
     }
 

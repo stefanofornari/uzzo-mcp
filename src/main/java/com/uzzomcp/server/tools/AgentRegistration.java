@@ -55,7 +55,7 @@ public final class AgentRegistration {
      * @throws IllegalArgumentException when the session, the agent or a grant is not valid; the
      *         person is not asked and nothing changes
      */
-    public Result register(String sessionId, String name, String id, String baseDirectory, List<String> requested) {
+    public Result register(String sessionId, String name, String id, String basedir, List<String> requested) {
         if (sessionId == null || sessionId.isBlank()) {
             throw new IllegalArgumentException("An agent can register only in an MCP session");
         }
@@ -63,7 +63,7 @@ public final class AgentRegistration {
             throw new IllegalArgumentException("The agent name is required");
         }
         String agentId = validId(id);
-        Path base = validBase(baseDirectory);
+        Path base = validBase(basedir);
         List<String> wanted = requested == null ? List.of() : List.copyOf(requested);
         for (String grant : wanted) {
             String problem = GrantSyntax.problem(grant);
@@ -98,15 +98,15 @@ public final class AgentRegistration {
         }
     }
 
-    private static Path validBase(String baseDirectory) {
+    private static Path validBase(String basedir) {
         try {
-            Path base = baseDirectory == null ? null : Path.of(baseDirectory);
+            Path base = basedir == null ? null : Path.of(basedir);
             if (base != null && base.isAbsolute()) {
                 return base;
             }
         } catch (InvalidPathException e) {
             // reported below
         }
-        throw new IllegalArgumentException("The base directory must be an absolute path: '" + baseDirectory + "'");
+        throw new IllegalArgumentException("The base directory must be an absolute path: '" + basedir + "'");
     }
 }

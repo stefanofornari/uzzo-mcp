@@ -34,7 +34,7 @@ class RegisterAgentCallbackTest {
 
     private static String input(String grants) {
         return "{\"name\":\"UzzoCoder\",\"id\":\"7a84b3ea-eddb-11f1-ae82-976b6c1f3868\","
-            + "\"baseDirectory\":\"/home/ste/projects/viber\",\"grants\":" + grants + "}";
+            + "\"basedir\":\"/home/ste/projects/viber\",\"grants\":" + grants + "}";
     }
 
     @Test
@@ -64,6 +64,6 @@ class RegisterAgentCallbackTest {
     @Test
     void the_tool_is_described_for_the_client() {
         then(tool.getToolDefinition().name()).isEqualTo("register_agent");
-        then(tool.getToolDefinition().inputSchema()).contains("baseDirectory").contains("grants");
+        then(tool.getToolDefinition().inputSchema()).contains("basedir").contains("grants");
     }
 }
