@@ -23,6 +23,7 @@
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
 | server/US-000020 | Log Every Tool Call with its Outcome | DONE |
 | server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | DONE |
+| server/US-000033 | Decide Each Grant of a Request on Its Own | TODO |
 
 ## tools
 
@@ -48,6 +49,7 @@
 | sandbox/US-000023 | Limit the Lifetime of Every Grant | DONE |
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
+| sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | TODO |
 
 ## discovery
 
