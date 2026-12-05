@@ -1,0 +1,112 @@
+package com.uzzomcp.server.tools;
+
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.uzzomcp.server.approval.AgentApprover;
+import com.uzzomcp.server.approval.Decision;
+import com.uzzomcp.server.approval.GrantRequest;
+import com.uzzomcp.server.sandbox.Grant;
+import com.uzzomcp.server.sandbox.GrantStore;
+import com.uzzomcp.server.sandbox.SessionRegistry;
+
+/**
+ * Registers an agent in an MCP session and asks the person for its grants (tools/US-000026).
+ * The tool of the server and, later, the HTTP request of the client use this same class, so
+ * they validate, ask and answer in the same way.
+ * <p>
+ * Nothing is persisted: the registration ends with the session.
+ */
+public final class AgentRegistration {
+
+    /** The agent of a session: its name, id and the base directory of its project. */
+    public record Agent(String name, String id, Path baseDirectory) {
+    }
+
+    /** What happened to one requested grant. */
+    public record GrantResult(String grant, boolean accepted, String lifetime, Instant expiresAt) {
+    }
+
+    public record Result(String agentId, List<GrantResult> grants) {
+    }
+
+    private final AgentApprover approver;
+    private final GrantStore grants;
+    private final Map<String, Agent> agents = new ConcurrentHashMap<>();
+
+    public AgentRegistration(AgentApprover approver, GrantStore grants, SessionRegistry sessions) {
+        this.approver = approver;
+        this.grants = grants;
+        sessions.onEnd(agents::remove);
+    }
+
+    /** The agent registered in the session, if any. */
+    public java.util.Optional<Agent> agent(String sessionId) {
+        return java.util.Optional.ofNullable(sessionId == null ? null : agents.get(sessionId));
+    }
+
+    /**
+     * @throws IllegalArgumentException when the session, the agent or a grant is not valid; the
+     *         person is not asked and nothing changes
+     */
+    public Result register(String sessionId, String name, String id, String baseDirectory, List<String> requested) {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("An agent can register only in an MCP session");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("The agent name is required");
+        }
+        String agentId = validId(id);
+        Path base = validBase(baseDirectory);
+        List<String> wanted = requested == null ? List.of() : List.copyOf(requested);
+        for (String grant : wanted) {
+            String problem = GrantSyntax.problem(grant);
+            if (problem != null) {
+                throw new IllegalArgumentException(problem);
+            }
+        }
+
+        Decision decision = wanted.isEmpty() ? Decision.denied() : approver.decide(new GrantRequest(name, agentId, wanted));
+
+        synchronized (this) { // the new registration replaces the previous one, whatever the answer
+            grants.revoke(sessionId);
+            agents.put(sessionId, new Agent(name, agentId, base));
+            List<GrantResult> results = new ArrayList<>();
+            for (String grant : wanted) {
+                if (decision.granted()) {
+                    Grant added = grants.add(sessionId, grant, decision.lifetime(), decision.duration());
+                    results.add(new GrantResult(grant, true, added.lifetime().name(), added.expiresAt()));
+                } else {
+                    results.add(new GrantResult(grant, false, null, null));
+                }
+            }
+            return new Result(agentId, results);
+        }
+    }
+
+    private static String validId(String id) {
+        try {
+            return UUID.fromString(id).toString();
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("The agent id must be a UUID: '" + id + "'");
+        }
+    }
+
+    private static Path validBase(String baseDirectory) {
+        try {
+            Path base = baseDirectory == null ? null : Path.of(baseDirectory);
+            if (base != null && base.isAbsolute()) {
+                return base;
+            }
+        } catch (InvalidPathException e) {
+            // reported below
+        }
+        throw new IllegalArgumentException("The base directory must be an absolute path: '" + baseDirectory + "'");
+    }
+}

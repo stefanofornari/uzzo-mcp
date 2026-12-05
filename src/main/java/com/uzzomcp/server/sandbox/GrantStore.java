@@ -120,7 +120,12 @@ public final class GrantStore {
         return grant.boundCall() == call;
     }
 
-    private synchronized void removeSession(String sessionId) {
+    /** Ends every grant of the session now (a new registration replaces the previous one). */
+    public synchronized void revoke(String sessionId) {
         bySession.remove(sessionId);
+    }
+
+    private void removeSession(String sessionId) {
+        revoke(sessionId);
     }
 }
