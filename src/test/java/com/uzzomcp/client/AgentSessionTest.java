@@ -128,8 +128,8 @@ class AgentSessionTest {
                 .toolProvider(provider)
                 .build();
             thenThrownBy(() -> assistant.chat("say hello"))
-                .hasRootCauseInstanceOf(SessionEndedException.class)
-                .hasStackTraceContaining("has ended");
+                .isInstanceOf(SessionEndedException.class)
+                .hasMessageContaining("has ended");
             thenThrownBy(() -> provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste"), List.of()))
                 .isInstanceOf(SessionEndedException.class);
         }
