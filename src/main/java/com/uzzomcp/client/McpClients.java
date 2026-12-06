@@ -6,7 +6,6 @@ import java.time.Duration;
 
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
-import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 
 /**
@@ -63,20 +62,29 @@ public final class McpClients {
      * @throws ServerConnectionException if the server cannot be reached or does not answer as an MCP server
      */
     public static McpClient connect(URI endpoint) {
+        return open(endpoint).client();
+    }
+
+    /** A client with the transport it talks through, which knows the id of its session. */
+    record Connection(McpClient client, StreamableHttpMcpTransport transport) {
+    }
+
+    static Connection open(URI endpoint) {
         if (endpoint == null || endpoint.getScheme() == null || !endpoint.getScheme().startsWith("http")) {
             throw new ServerConnectionException("Not a valid server URL (http or https expected): " + endpoint, null);
         }
-        McpTransport transport = StreamableHttpMcpTransport.builder()
+        StreamableHttpMcpTransport transport = StreamableHttpMcpTransport.builder()
             .url(endpoint.toString())
             .timeout(CONNECT_TIMEOUT)
             .build();
         try {
-            return DefaultMcpClient.builder()
+            McpClient client = DefaultMcpClient.builder()
                 .transport(transport)
                 .clientName("uzzo-mcp-client")
                 .initializationTimeout(CONNECT_TIMEOUT)
                 .autoHealthCheck(false)
                 .build();
+            return new Connection(client, transport);
         } catch (RuntimeException e) {
             try {
                 transport.close();

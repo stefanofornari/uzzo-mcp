@@ -5,9 +5,11 @@ import java.nio.file.Path;
 
 import com.uzzomcp.server.advertisement.LoopbackAdvertisementTestConfiguration;
 import com.uzzomcp.server.UzzoMcpApplication;
+import com.uzzomcp.server.approval.AgentApprover;
 import com.uzzomcp.server.tools.TestToolJars;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 
 /** A real server, on a random port, with the tool jars it is given; stopped by {@link #close()}. */
 final class RunningServer implements AutoCloseable {
@@ -22,11 +24,21 @@ final class RunningServer implements AutoCloseable {
 
     /** Starts a server whose tools directory holds a tool {@code toolName} returning {@code text}, for each given tool. */
     static RunningServer start(Path toolsDir, String... toolNames) throws IOException {
+        return start(toolsDir, null, toolNames);
+    }
+
+    /** As above, and the given approver answers the requests of the agents instead of the dialog. */
+    static RunningServer start(Path toolsDir, AgentApprover approver, String... toolNames) throws IOException {
         for (String toolName : toolNames) {
             String className = toolName + "Tool";
             TestToolJars.create(toolsDir, toolName + ".jar", className, source(className, toolName));
         }
-        return new RunningServer(new SpringApplicationBuilder(UzzoMcpApplication.class, LoopbackAdvertisementTestConfiguration.class)
+        SpringApplicationBuilder builder = new SpringApplicationBuilder(UzzoMcpApplication.class, LoopbackAdvertisementTestConfiguration.class);
+        if (approver != null) {
+            builder.initializers(context -> ((GenericApplicationContext) context)
+                .registerBean("agentApprover", AgentApprover.class, () -> approver));
+        }
+        return new RunningServer(builder
             .run("--server.port=0", "--uzzo.tools.dir=" + toolsDir));
     }
 
@@ -36,6 +48,10 @@ final class RunningServer implements AutoCloseable {
 
     String url() {
         return "http://localhost:" + port + "/mcp";
+    }
+
+    <T> T bean(Class<T> type) {
+        return context.getBean(type);
     }
 
     boolean running() {

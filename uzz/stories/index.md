@@ -60,8 +60,8 @@
 | discovery/US-000015 | Fail Clearly when No Server Is Found | DONE |
 | discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | DONE |
 | discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | DONE |
-| discovery/US-000031 | Register the Agent from the Client Library | TODO |
-| discovery/US-000032 | End the Session from the Client Library | TODO |
+| discovery/US-000031 | Register the Agent from the Client Library | WIP |
+| discovery/US-000032 | End the Session from the Client Library | WIP |
 
 ### Keywords
 - stories

@@ -1,7 +1,9 @@
 package com.uzzomcp.client;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import dev.langchain4j.exception.ToolExecutionException;
 import dev.langchain4j.invocation.InvocationContext;
@@ -22,21 +24,23 @@ import dev.langchain4j.service.tool.ToolProviderResult;
  * It does not reconnect or retry: when the server is gone a tool call fails with an error
  * naming the endpoint, which LangChain4j reports to the model as a tool error, and the
  * developer builds a new provider (which discovers again). A tool error reported by the server,
- * including a sandbox denial, is passed on unchanged. Closing the provider closes its client.
+ * including a sandbox denial, is passed on unchanged. Closing the provider ends its session and closes its client.
  */
 public final class ServerToolProvider implements ToolProvider, AutoCloseable {
 
     private final McpClient client;
     private final McpToolProvider delegate;
     private final URI endpoint;
+    private final ServerSession session;
 
-    private ServerToolProvider(McpClient client, URI endpoint) {
-        this.client = client;
+    private ServerToolProvider(McpClients.Connection connection, URI endpoint) {
+        this.client = connection.client();
         this.endpoint = endpoint;
+        this.session = new ServerSession(endpoint, connection.transport()::getMcpSessionId);
         this.delegate = McpToolProvider.builder()
             .mcpClients(client)
             .failIfOneServerFails(true)
-            .toolWrapper(executor -> new EndpointNaming(executor, endpoint))
+            .toolWrapper(executor -> new EndpointNaming(executor, endpoint, session))
             .build();
     }
 
@@ -66,11 +70,12 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
 
     /** The tools of the server at {@code endpoint}, without discovery. */
     public static ServerToolProvider of(URI endpoint) {
-        return new ServerToolProvider(McpClients.connect(endpoint), endpoint);
+        return new ServerToolProvider(McpClients.open(endpoint), endpoint);
     }
 
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
+        session.requireActive();
         try {
             return delegate.provideTools(request);
         } catch (RuntimeException e) {
@@ -79,17 +84,65 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
         }
     }
 
-    /** Closes the MCP client of this provider. */
+    /**
+     * Registers the agent in the MCP session of this provider, before the model runs: the person
+     * is asked once for the grants and what they decided is the result; a denial is a result,
+     * not an exception (discovery/US-000031). A new registration replaces the previous one.
+     *
+     * @param id       the agent id, a UUID
+     * @param basedir  the absolute base directory of the agent
+     * @param grants   for example {@code fs:ro:/home/ste/projects/viber} or {@code https:r:/}
+     * @throws ServerRequestException    if the server refuses the request, with its message
+     * @throws ServerUnavailableException if the server cannot be reached
+     * @throws SessionEndedException      after {@link #endSession()}
+     */
+    public RegistrationResult registerAgent(String name, String id, Path basedir, List<String> grants) {
+        return session.register(name, id, basedir, grants);
+    }
+
+    /**
+     * Ends the MCP session with the HTTP DELETE the specification defines: the server drops the
+     * grants and the tool instances of the agent at once instead of at the expiry of the
+     * session. Afterwards the provider is not usable: calls fail with a {@link SessionEndedException}
+     * and nothing reconnects. Ending a session twice is not an error (discovery/US-000032).
+     *
+     * @throws ServerUnavailableException if the server cannot be reached
+     */
+    public void endSession() {
+        session.end();
+        closeClientQuietly();
+    }
+
+    /** Ends the session, if it is not ended, and closes the MCP client of this provider. */
     @Override
     public void close() throws Exception {
+        try {
+            session.end();
+        } catch (RuntimeException e) {
+            session.markEnded(); // the server is gone or refuses: the client is closed anyway
+        }
         client.close();
     }
 
+    /** The id of the MCP session, for the tests of this package. */
+    String sessionId() {
+        return session.id();
+    }
+
+    private void closeClientQuietly() {
+        try {
+            client.close();
+        } catch (Exception e) {
+            // the session is ended on the server: nothing else to do
+        }
+    }
+
     /** Turns a failure to reach the server into an error that names the endpoint. */
-    private record EndpointNaming(ToolExecutor delegate, URI endpoint) implements ToolExecutor {
+    private record EndpointNaming(ToolExecutor delegate, URI endpoint, ServerSession session) implements ToolExecutor {
 
         @Override
         public String execute(ToolExecutionRequest request, Object memoryId) {
+            session.requireActive();
             try {
                 return delegate.execute(request, memoryId);
             } catch (ToolExecutionException e) {
@@ -99,6 +152,7 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
 
         @Override
         public ToolExecutionResult executeWithContext(ToolExecutionRequest request, InvocationContext context) {
+            session.requireActive();
             try {
                 return delegate.executeWithContext(request, context);
             } catch (ToolExecutionException e) {
