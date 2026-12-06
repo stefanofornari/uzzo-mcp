@@ -14,7 +14,7 @@
 | transport/US-000011 | Advertise the Server on the Local Network with mDNS/DNS-SD | DONE |
 | transport/US-000012 | Keep the Server Running when the Advertisement Cannot Start | DONE |
 | transport/US-000018 | Start the Server from a Distribution Package | DONE |
-| transport/US-000030 | Register an Agent over HTTP Without the Model | WIP |
+| transport/US-000030 | Register an Agent over HTTP Without the Model | DONE |
 
 ## server
 
@@ -23,7 +23,7 @@
 | server/US-000019 | Start the Server with a Documented Command Line | DONE |
 | server/US-000020 | Log Every Tool Call with its Outcome | DONE |
 | server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | DONE |
-| server/US-000033 | Decide Each Grant of a Request on Its Own | WIP |
+| server/US-000033 | Decide Each Grant of a Request on Its Own | DONE |
 
 ## tools
 
@@ -33,8 +33,8 @@
 | tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
 | tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
 | tools/US-000026 | Register an Agent and Request Grants | DONE |
-| tools/US-000028 | Give Tools Their Configuration through DotEnv | WIP |
-| tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | WIP |
+| tools/US-000028 | Give Tools Their Configuration through DotEnv | DONE |
+| tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | DONE |
 
 ## sandbox
 
@@ -49,7 +49,7 @@
 | sandbox/US-000023 | Limit the Lifetime of Every Grant | DONE |
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
-| sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | WIP |
+| sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | DONE |
 
 ## discovery
 
@@ -60,8 +60,8 @@
 | discovery/US-000015 | Fail Clearly when No Server Is Found | DONE |
 | discovery/US-000016 | Create an MCP Client from a Discovered Server or a URL | DONE |
 | discovery/US-000017 | Use the Server's Tools in a LangChain4j Service | DONE |
-| discovery/US-000031 | Register the Agent from the Client Library | WIP |
-| discovery/US-000032 | End the Session from the Client Library | WIP |
+| discovery/US-000031 | Register the Agent from the Client Library | DONE |
+| discovery/US-000032 | End the Session from the Client Library | DONE |
 
 ### Keywords
 - stories
