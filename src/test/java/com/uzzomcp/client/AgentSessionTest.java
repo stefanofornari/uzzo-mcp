@@ -11,7 +11,7 @@ import com.uzzomcp.server.sandbox.CallContext;
 import com.uzzomcp.server.sandbox.GrantStore;
 import com.uzzomcp.server.sandbox.Lifetime;
 import com.uzzomcp.server.sandbox.SessionRegistry;
-import dev.langchain4j.service.tool.ToolProviderRequest;
+import dev.langchain4j.service.AiServices;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,6 +26,10 @@ import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 class AgentSessionTest {
 
     private static final String AGENT = "7a84b3ea-eddb-11f1-ae82-976b6c1f3868";
+
+    interface Assistant {
+        String chat(String message);
+    }
 
     @TempDir
     Path tools;
@@ -119,9 +123,13 @@ class AgentSessionTest {
              ServerToolProvider provider = ServerToolProvider.of(server.url())) {
             provider.endSession();
 
-            thenThrownBy(() -> provider.provideTools(ToolProviderRequest.builder().build()))
-                .isInstanceOf(SessionEndedException.class)
-                .hasMessageContaining("has ended");
+            Assistant assistant = AiServices.builder(Assistant.class)
+                .chatModel(new ServerToolProviderTest.CallingModel("Echo"))
+                .toolProvider(provider)
+                .build();
+            thenThrownBy(() -> assistant.chat("say hello"))
+                .hasRootCauseInstanceOf(SessionEndedException.class)
+                .hasStackTraceContaining("has ended");
             thenThrownBy(() -> provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste"), List.of()))
                 .isInstanceOf(SessionEndedException.class);
         }
