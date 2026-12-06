@@ -60,10 +60,11 @@ class ServiceAdvertiserTest {
         first = new ServiceAdvertiser("/mcp", "1.0.0", MdnsTestSupport::create);
         second = new ServiceAdvertiser("/mcp", "1.0.0", MdnsTestSupport::create);
 
+        // one after the other: two servers that probe the same instance name at the very same
+        // moment make jmdns rename both, and the first can be missing for a while
         first.advertise(45872);
-        second.advertise(45873);
-
         ServiceInfo[] one = Network.waitForPort(client, 45872, 1, 10);
+        second.advertise(45873);
         ServiceInfo[] two = Network.waitForPort(client, 45873, 1, 10);
         then(one).hasSize(1);
         then(two).hasSize(1);
