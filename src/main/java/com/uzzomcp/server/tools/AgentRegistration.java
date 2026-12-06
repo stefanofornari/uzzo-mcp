@@ -40,11 +40,17 @@ public final class AgentRegistration {
     private final AgentApprover approver;
     private final GrantStore grants;
     private final Map<String, Agent> agents = new ConcurrentHashMap<>();
+    private final java.util.List<java.util.function.Consumer<String>> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public AgentRegistration(AgentApprover approver, GrantStore grants, SessionRegistry sessions) {
         this.approver = approver;
         this.grants = grants;
         sessions.onEnd(agents::remove);
+    }
+
+    /** Called with the session id after each registration (the first and the later ones, whatever the answer). */
+    public void onRegistered(java.util.function.Consumer<String> listener) {
+        listeners.add(listener);
     }
 
     /** The agent registered in the session, if any. */
@@ -89,6 +95,7 @@ public final class AgentRegistration {
                     results.add(new GrantResult(grant, false, null, null));
                 }
             }
+            listeners.forEach(listener -> listener.accept(sessionId));
             return new Result(agentId, results);
         }
     }

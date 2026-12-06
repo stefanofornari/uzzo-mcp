@@ -10,6 +10,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import ste.lazyjava.dotenv.DotEnv;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -23,9 +24,15 @@ class ToolsConfiguration {
 
     @Bean
     ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
-            SessionRegistry sessions, AgentRegistration agents) {
-        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents).load();
+            SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv) {
+        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv).load();
         return () -> tools.toArray(new ToolCallback[0]);
+    }
+
+    /** What the tools can read as configuration; created now, with no tool on the stack (tools/US-000028). */
+    @Bean
+    DotEnv toolsDotEnv() {
+        return new ToolsDotEnv();
     }
 
     @Bean

@@ -33,8 +33,8 @@
 | tools/US-000003 | Provide a GetPublicAddress Tool that Reads the Public IP Address from an External URL | DONE |
 | tools/US-000009 | Ship a Demo Tools Jar with the Final Package | DONE |
 | tools/US-000026 | Register an Agent and Request Grants | DONE |
-| tools/US-000028 | Give Tools Their Configuration through DotEnv | TODO |
-| tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | TODO |
+| tools/US-000028 | Give Tools Their Configuration through DotEnv | WIP |
+| tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | WIP |
 
 ## sandbox
 

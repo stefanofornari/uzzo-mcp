@@ -2,13 +2,13 @@ package com.uzzomcp.server.tools;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -20,6 +20,7 @@ import com.uzzomcp.server.sandbox.SessionRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
+import ste.lazyjava.dotenv.DotEnv;
 
 /**
  * Loads tools from the jars of the tools directory.
@@ -36,6 +37,7 @@ public final class ToolJarLoader {
     private final Path directory;
     private final SessionRegistry sessions;
     private final AgentRegistration agents;
+    private final SessionTools sessionTools;
 
     public ToolJarLoader(Path directory) {
         this(directory, null);
@@ -51,9 +53,25 @@ public final class ToolJarLoader {
      * context (sandbox/US-000034); null for none.
      */
     public ToolJarLoader(Path directory, SessionRegistry sessions, AgentRegistration agents) {
+        this(directory, sessions, agents, name -> Optional.empty());
+    }
+
+    /**
+     * The dotEnv is given to the tool classes that ask for it (tools/US-000028). The instances and
+     * class loaders of a session are created at its first call and dropped when it ends or its agent
+     * registers again (tools/US-000029).
+     */
+    public ToolJarLoader(Path directory, SessionRegistry sessions, AgentRegistration agents, DotEnv dotEnv) {
         this.directory = directory;
         this.sessions = sessions;
         this.agents = agents;
+        this.sessionTools = new SessionTools(dotEnv, agents);
+        if (sessions != null) {
+            sessions.onEnd(sessionTools::discard);
+        }
+        if (agents != null) {
+            agents.onRegistered(sessionTools::discard);
+        }
     }
 
     /** Scans the tools directory once and returns the tools found. */
@@ -91,10 +109,10 @@ public final class ToolJarLoader {
     }
 
     private void loadJar(Path jar, List<ToolCallback> tools, Set<String> names) throws IOException {
-        // not closed on purpose: the tool classes keep using it while the server runs
-        ToolClassLoader loader = new ToolClassLoader(jar.toUri().toURL(), ToolJarLoader.class.getClassLoader());
-
-        try (JarFile jarFile = new JarFile(jar.toFile())) {
+        // only to find the tools: classes are loaded, not initialised, and no instance is made;
+        // each session loads the classes again in its own loader (tools/US-000029)
+        try (ToolClassLoader loader = new ToolClassLoader(jar.toUri().toURL(), ToolJarLoader.class.getClassLoader());
+                JarFile jarFile = new JarFile(jar.toFile())) {
             Enumeration<JarEntry> entries = jarFile.entries();
             while (entries.hasMoreElements()) {
                 String entry = entries.nextElement().getName();
@@ -116,7 +134,7 @@ public final class ToolJarLoader {
 
         try {
             Class<?> type = Class.forName(className, false, loader);
-            Object instance = null;
+            boolean shapeChecked = false;
 
             for (Method method : type.getDeclaredMethods()) {
                 Tool tool = method.getAnnotation(Tool.class);
@@ -134,11 +152,12 @@ public final class ToolJarLoader {
                     continue;
                 }
 
-                if (instance == null) {
-                    instance = newInstance(type);
+                if (!shapeChecked) {
+                    ToolConstructors.choose(type); // a class the server cannot create is not registered
+                    shapeChecked = true;
                 }
-                method.setAccessible(true);
-                tools.add(new JarToolCallback(instance, method, name, descriptionOf(tool, name), sessions, agents));
+                ToolSpec spec = new ToolSpec(jar, className, method.getName(), name, descriptionOf(tool, name));
+                tools.add(new JarToolCallback(spec, sessionTools, sessions, agents));
                 LOG.info("Registered tool {} from {}", name, jar.getFileName());
             }
         } catch (Throwable e) {
@@ -147,15 +166,6 @@ public final class ToolJarLoader {
             }
             LOG.warn("Skipping class {} of {}: {}", className, jar.getFileName(), e.toString());
         }
-    }
-
-    private static Object newInstance(Class<?> type) throws ReflectiveOperationException {
-        if (Modifier.isAbstract(type.getModifiers())) {
-            throw new InstantiationException(type.getName() + " is abstract");
-        }
-        var constructor = type.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        return constructor.newInstance();
     }
 
     private static String descriptionOf(Tool tool, String name) {

@@ -50,6 +50,13 @@
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
 
+        <!-- DotEnv for the configuration of the tools (tools/US-000028) -->
+        <dependency>
+            <groupId>com.github.stefanofornari</groupId>
+            <artifactId>lazyjava-core</artifactId>
+            <version>0.0.3</version>
+        </dependency>
+
         <!-- look of the approval dialog (server/US-000027); the dialog falls back to Nimbus without it -->
         <dependency>
             <groupId>com.formdev</groupId>

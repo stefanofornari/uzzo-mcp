@@ -1,7 +1,6 @@
 package com.uzzomcp.server.tools;
 
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 
 import java.util.UUID;
 
@@ -24,21 +23,20 @@ final class JarToolCallback implements ToolCallback {
     private static final String NO_PARAMETERS_SCHEMA =
         "{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false}";
 
-    private final Object instance;
-    private final Method method;
+    private final ToolSpec spec;
+    private final SessionTools tools;
     private final ToolDefinition definition;
     private final SessionRegistry sessions;
     private final AgentRegistration agents;
 
-    JarToolCallback(Object instance, Method method, String name, String description, SessionRegistry sessions,
-            AgentRegistration agents) {
+    JarToolCallback(ToolSpec spec, SessionTools tools, SessionRegistry sessions, AgentRegistration agents) {
         this.sessions = sessions;
         this.agents = agents;
-        this.instance = instance;
-        this.method = method;
+        this.spec = spec;
+        this.tools = tools;
         this.definition = ToolDefinition.builder()
-            .name(name)
-            .description(description)
+            .name(spec.name())
+            .description(spec.description())
             .inputSchema(NO_PARAMETERS_SCHEMA)
             .build();
     }
@@ -77,14 +75,15 @@ final class JarToolCallback implements ToolCallback {
         AgentRegistration.Agent agent = agents == null ? null : agents.agent(sessionId).orElse(null);
         try (CallContext ignored = CallContext.begin(sessionId, agent == null ? null : agent.id(),
                 UUID.randomUUID().toString(), agent == null ? null : agent.name(), name)) {
-            Object result = method.invoke(instance);
+            SessionTools.Bound bound = tools.bound(sessionId, spec); // created now, for this session, in its call context
+            Object result = bound.method().invoke(bound.instance());
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             throw failure(name, start, cause);
-        } catch (IllegalAccessException e) {
-            throw failure(name, start, e);
+        } catch (ReflectiveOperationException | java.io.IOException | LinkageError e) {
+            throw failure(name, start, e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e);
         }
     }
 
@@ -115,8 +114,8 @@ final class JarToolCallback implements ToolCallback {
         return null;
     }
 
-    /** The class the tool comes from; its code source is the tool jar. */
-    Class<?> toolClass() {
-        return method.getDeclaringClass();
+    /** The class of the tool when no session calls it; its code source is the tool jar. */
+    Class<?> toolClass() throws ReflectiveOperationException, java.io.IOException {
+        return tools.type(null, spec);
     }
 }
