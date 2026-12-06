@@ -38,5 +38,18 @@ try (ServerToolProvider tools = ServerToolProvider.discover()) {   // or .of(ser
 There is no reconnection: when the server is gone, a tool call fails with an error naming the
 endpoint, which LangChain4j hands to the model as a tool error; build a new provider (it discovers again).
 
+Register the agent before the model runs, so that your application, not the model, decides what it
+asks for; the person is asked once and a denial is a result, not an exception:
+
+```java
+RegistrationResult result = tools.registerAgent("UzzoCoder", "7a84b3ea-eddb-11f1-ae82-976b6c1f3868",
+    Path.of("/home/ste/projects/viber"), List.of("fs:ro:/home/ste/projects/viber", "https:r:/"));
+result.grants().forEach(g -> System.out.println(g.grant() + " accepted=" + g.accepted() + " " + g.lifetime()));
+```
+
+A server that refuses the request (a malformed grant) gives a `ServerRequestException` with its message.
+`tools.endSession()` ends the session at once (the server drops the grants and tool instances); the
+provider is then unusable (`SessionEndedException`) and nothing reconnects. `close()` ends it too.
+
 Discovery uses multicast, which stays within the local network segment and is often blocked
 in containers, some VPNs and guest networks. There, connect with an explicit URL.
