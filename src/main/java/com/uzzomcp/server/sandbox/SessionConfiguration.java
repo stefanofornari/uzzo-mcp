@@ -19,7 +19,7 @@ class SessionConfiguration {
         return Clock.systemUTC();
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     SessionRegistry sessionRegistry(Clock sessionClock, @Value("${uzzo.sessions.idle-timeout:30m}") Duration idleTimeout) {
         return new SessionRegistry(sessionClock, idleTimeout);
     }

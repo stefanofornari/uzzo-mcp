@@ -63,7 +63,7 @@ What this does not isolate: state shared through the JDK or the server (for exam
   - [ ] Self-documented command line for the basic startup options (`--server.port`, `--uzzo.tools.dir`), parsed with picocli before anything starts; `--help`, `-h` or `/h`, or a wrong parameter, shows the syntax message (a wrong parameter with an error and exit status 2)
 * **Tools** (detail in `uzz/stories/tools/scope.md`):
   - [ ] Tool jars loaded from the tools directory, discovered through `@Tool` (methods may have parameters) and registered through Spring AI MCP; each session gets its own instance of every tool and its own `ToolClassLoader`, created with the agent's base directory and the `DotEnv`
-  - [ ] `DotEnv` for tools: settings read through the server's `DotEnv` under the prefix `uzzo.tools` (property, `-Dlazyjava.dotenv` file, environment, `./.env`, `config/.env`), given to a tool through its constructor
+  - [ ] `DotEnv` for tools: settings read through the server's `DotEnv` under the prefix `uzzo.tools` (property, `-Dlazyjava.dotenv` file, environment, `./.env`, `config/.env`), given to a tool through its constructor; session-managed `uzzo.dirs.project` and `uzzo.dirs.tmp` values are exposed separately
   - [ ] Server tool to register an agent and request grants
   - [ ] Tools provided: the `GetPublicAddress` demo (`tools/demo-tools.jar`) and the read-only `Shell` tool (`tools/shell-tools.jar`, a pipe-only expression over unix4j commands, output truncated at 2 KB with the full output in a file of the session temporary directory)
   - [ ] Session temporary directory, always allowed to the tools of the session for reading and writing and removed when the session ends

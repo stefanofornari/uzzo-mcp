@@ -15,13 +15,8 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 /**
  * A tool found in a tool jar: a method annotated with LangChain4j's {@code @Tool},
  * exposed to Spring AI MCP as a {@link ToolCallback}.
- * <p>
- * Only tools without parameters are supported for now.
  */
 final class JarToolCallback implements ToolCallback {
-
-    private static final String NO_PARAMETERS_SCHEMA =
-        "{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false}";
 
     private final ToolSpec spec;
     private final SessionTools tools;
@@ -37,7 +32,7 @@ final class JarToolCallback implements ToolCallback {
         this.definition = ToolDefinition.builder()
             .name(spec.name())
             .description(spec.description())
-            .inputSchema(NO_PARAMETERS_SCHEMA)
+            .inputSchema(ToolParameters.schema(spec.parameters()))
             .build();
     }
 
@@ -76,9 +71,13 @@ final class JarToolCallback implements ToolCallback {
         try (CallContext ignored = CallContext.begin(sessionId, agent == null ? null : agent.id(),
                 UUID.randomUUID().toString(), agent == null ? null : agent.name(), name)) {
             SessionTools.Bound bound = tools.bound(sessionId, spec); // created now, for this session, in its call context
-            Object result = bound.method().invoke(bound.instance());
+            Object[] arguments = ToolParameters.arguments(toolInput, bound.method(), spec.parameters());
+            Object result = bound.method().invoke(bound.instance(), arguments);
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
+        } catch (ToolParameters.InvalidArgumentsException e) {
+            ToolCallLogger.finished(name, ToolCallLogger.Status.FAILED, start, e.getMessage());
+            throw new IllegalStateException("Tool " + name + ": invalid arguments: " + e.getMessage(), e);
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             throw failure(name, start, cause);

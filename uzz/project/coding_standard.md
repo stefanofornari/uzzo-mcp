@@ -19,6 +19,9 @@ This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-
 - Prefer `final` classes and fields where inheritance or mutation is not required.
 - Use constructor injection for Spring beans; avoid field injection.
 - Keep MCP tool registrations on small, dedicated classes.
+- Use lazyjava library (see library/lazyjava/getting-started.md):
+  - Use annotations to validate parameters at runtime
+  - Use Safe for null-safe utilities and validation
 
 ## Testing Conventions
 

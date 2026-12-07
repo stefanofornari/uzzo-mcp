@@ -130,6 +130,7 @@ public final class SandboxSecurityManager extends SecurityManager {
      * <ul>
      *   <li>reading class and jar files of the JDK, the class path and the tool jars: class loading
      *       goes through them, also when a tool asks for a class or a resource;</li>
+     *   <li>reading and writing inside the temporary directory of the session;</li>
      *   <li>the files and directories that a grant of the session covers (sandbox/US-000024);</li>
      *   <li>the connections, name lookups and requests that an internet grant of the session covers
      *       (sandbox/US-000025);</li>
@@ -206,8 +207,9 @@ public final class SandboxSecurityManager extends SecurityManager {
                 case "write", "delete" -> FileGrant.Access.WRITE;
                 default -> null; // execute
             };
-            if (access == null || !covered(grants, call, grant -> FileGrant.parse(grant.resource())
-                    .map(g -> g.allows(target.get(), access)).orElse(false))) {
+            if (access == null || !(grants.isSessionTemporaryPath(call, target.get())
+                    || covered(grants, call, grant -> FileGrant.parse(grant.resource())
+                        .map(g -> g.allows(target.get(), access)).orElse(false)))) {
                 return false;
             }
         }

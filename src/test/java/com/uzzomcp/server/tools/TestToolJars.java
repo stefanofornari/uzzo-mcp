@@ -41,6 +41,7 @@ public final class TestToolJars {
                 locationOf(com.uzzomcp.server.sandbox.ContextProbe.class), // test classes a tool may call
                 locationOf(com.uzzomcp.server.sandbox.CallContext.class),
                 locationOf(ste.lazyjava.dotenv.DotEnv.class)), // what a tool may be given (tools/US-000028)
+            "-parameters",
             "-d", classes.toString(),
             sourceFile.toString()
         );

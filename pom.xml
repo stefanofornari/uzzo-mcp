@@ -168,7 +168,8 @@
                             <descriptors>
                                 <descriptor>src/main/assembly/client.xml</descriptor>
                             </descriptors>
-                            <appendAssemblyId>true</appendAssemblyId>
+                            <finalName>uzzo-mcp-client-${project.version}</finalName>
+                            <appendAssemblyId>false</appendAssemblyId>
                         </configuration>
                     </execution>
                     <execution>

@@ -6,8 +6,10 @@ import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.uzzomcp.server.sandbox.SessionRegistry;
 import com.uzzomcp.server.sandbox.ToolClassLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,12 +19,15 @@ import ste.lazyjava.dotenv.DotEnv;
  * The tool classes and tool instances of each MCP session (tools/US-000029). Every session gets its
  * own {@link ToolClassLoader} for each tool jar, so the statics, pools and threads of a tool never
  * cross sessions, and its own instance of each tool class, created at the first call with the
- * {@link DotEnv} of the server and the base directory of the session's agent. They are dropped when
- * the session ends or the agent registers again.
+ * session's {@link DotEnv} and the base directory of the session's agent. They are dropped when the
+ * session ends or the agent registers again.
  */
 final class SessionTools {
 
     private static final Logger LOG = LoggerFactory.getLogger(SessionTools.class);
+
+    private static final String PROJECT_DIRECTORY_KEY = "uzzo.dirs.project";
+    private static final String TEMPORARY_DIRECTORY_KEY = "uzzo.dirs.tmp";
 
     /** The key of calls that come with no MCP session (the tools are then used directly, as in tests). */
     private static final String NO_SESSION = "";
@@ -38,11 +43,13 @@ final class SessionTools {
 
     private final DotEnv dotEnv;
     private final AgentRegistration agents;
+    private final SessionRegistry sessions;
     private final Map<String, State> states = new ConcurrentHashMap<>();
 
-    SessionTools(DotEnv dotEnv, AgentRegistration agents) {
+    SessionTools(DotEnv dotEnv, AgentRegistration agents, SessionRegistry sessions) {
         this.dotEnv = dotEnv;
         this.agents = agents;
+        this.sessions = sessions;
     }
 
     /**
@@ -98,9 +105,23 @@ final class SessionTools {
         Class<?> type = Class.forName(spec.className(), true, loader);
         Constructor<?> constructor = ToolConstructors.choose(type);
         constructor.setAccessible(true);
-        Path base = agents == null || sessionId == null ? null : agents.agent(sessionId).map(AgentRegistration.Agent::baseDirectory).orElse(null);
-        Object instance = constructor.newInstance(ToolConstructors.arguments(constructor, dotEnv, base));
-        Method method = type.getDeclaredMethod(spec.methodName());
+        Optional<Path> base = agents == null || sessionId == null
+            ? Optional.empty()
+            : agents.agent(sessionId).map(AgentRegistration.Agent::baseDirectory);
+        Optional<Path> temporaryDirectory = sessions == null
+            ? Optional.empty()
+            : sessions.temporaryDirectory(sessionId);
+        DotEnv sessionDotEnv = name -> {
+            if (PROJECT_DIRECTORY_KEY.equals(name)) {
+                return base.map(Path::toString);
+            }
+            if (TEMPORARY_DIRECTORY_KEY.equals(name)) {
+                return temporaryDirectory.map(Path::toString);
+            }
+            return dotEnv.get(name);
+        };
+        Object instance = constructor.newInstance(ToolConstructors.arguments(constructor, sessionDotEnv, base.orElse(null)));
+        Method method = ToolParameters.method(type, spec.methodName(), spec.parameters());
         method.setAccessible(true);
         return new Bound(instance, method);
     }

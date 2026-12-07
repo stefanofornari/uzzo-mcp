@@ -29,7 +29,7 @@ class SessionToolsTest {
     private final AgentRegistration registration =
         new AgentRegistration(request -> Decisions.denied(request), new GrantStore(Clock.systemUTC(), sessions), sessions);
     private final DotEnv dotEnv = name -> java.util.Optional.of("value of " + name);
-    private final SessionTools sessionTools = new SessionTools(dotEnv, registration);
+    private final SessionTools sessionTools = new SessionTools(dotEnv, registration, sessions);
 
     SessionToolsTest() {
         sessions.onEnd(sessionTools::discard);
@@ -38,7 +38,7 @@ class SessionToolsTest {
 
     private ToolSpec tool(String className, String source, String method) throws Exception {
         Path jar = TestToolJars.create(tools, className + ".jar", className, source);
-        return new ToolSpec(jar, className, method, className, className);
+        return new ToolSpec(jar, className, method, className, className, List.of());
     }
 
     private Object call(String session, ToolSpec spec) throws Exception {
@@ -90,6 +90,45 @@ class SessionToolsTest {
 
         then(call("S1", first)).isEqualTo("/work/a|value of k");
         then(call("S1", second)).isEqualTo("/work/a|value of k");
+    }
+
+    @Test
+    void session_dotenv_exposes_only_the_current_session_project_directory() throws Exception {
+        ToolSpec project = tool("Project", "public class Project { String path; "
+            + "public Project(ste.lazyjava.dotenv.DotEnv env) { path = env.get(\"uzzo.dirs.project\", \"\"); } "
+            + "public String where() { return path; } }", "where");
+        registration.register("S1", "A", ID_A, "/work/a", List.of());
+        registration.register("S2", "B", ID_B, "/work/b", List.of());
+
+        then(call("S1", project)).isEqualTo("/work/a");
+        then(call("S2", project)).isEqualTo("/work/b");
+        then(call("S3", project)).isEqualTo("");
+
+        registration.register("S1", "A", ID_A, "/work/c", List.of());
+
+        then(call("S1", project)).isEqualTo("/work/c");
+        then(call("S2", project)).isEqualTo("/work/b");
+    }
+
+    @Test
+    void session_dotenv_exposes_a_distinct_temporary_directory_until_session_end() throws Exception {
+        ToolSpec temporary = tool("Temporary", "public class Temporary { String path; "
+            + "public Temporary(ste.lazyjava.dotenv.DotEnv env) { path = env.get(\"uzzo.dirs.tmp\", \"\"); } "
+            + "public String where() { return path; } }", "where");
+
+        then(call(null, temporary)).isEqualTo("");
+
+        Path first = Path.of((String) call("S1", temporary));
+        Path second = Path.of((String) call("S2", temporary));
+
+        then(first).isNotEqualTo(second);
+        then(first).exists();
+        then(second).exists();
+
+        sessions.end("S1");
+
+        then(first).doesNotExist();
+        then(second).exists();
     }
 
     @Test

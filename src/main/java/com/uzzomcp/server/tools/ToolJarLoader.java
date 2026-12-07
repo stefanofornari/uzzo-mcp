@@ -14,9 +14,9 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
+import com.uzzomcp.server.sandbox.SessionRegistry;
 import com.uzzomcp.server.sandbox.ToolClassLoader;
 import dev.langchain4j.agent.tool.Tool;
-import com.uzzomcp.server.sandbox.SessionRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
@@ -65,7 +65,7 @@ public final class ToolJarLoader {
         this.directory = directory;
         this.sessions = sessions;
         this.agents = agents;
-        this.sessionTools = new SessionTools(dotEnv, agents);
+        this.sessionTools = new SessionTools(dotEnv, agents, sessions);
         if (sessions != null) {
             sessions.onEnd(sessionTools::discard);
         }
@@ -143,11 +143,14 @@ public final class ToolJarLoader {
                 }
 
                 String name = tool.name().isBlank() ? method.getName() : tool.name();
-                if (method.getParameterCount() > 0) {
-                    LOG.warn("Skipping tool {} in {}: tools with parameters are not supported yet", name, jar.getFileName());
+                List<ToolParameter> parameters;
+                try {
+                    parameters = ToolParameters.describe(method);
+                } catch (IllegalArgumentException e) {
+                    LOG.warn("Skipping tool {} in {}: {}", name, jar.getFileName(), e.getMessage());
                     continue;
                 }
-                if (!names.add(name)) {
+                if (names.contains(name)) {
                     LOG.warn("Skipping tool {} in {}: a tool with this name is already registered", name, jar.getFileName());
                     continue;
                 }
@@ -156,7 +159,8 @@ public final class ToolJarLoader {
                     ToolConstructors.choose(type); // a class the server cannot create is not registered
                     shapeChecked = true;
                 }
-                ToolSpec spec = new ToolSpec(jar, className, method.getName(), name, descriptionOf(tool, name));
+                names.add(name);
+                ToolSpec spec = new ToolSpec(jar, className, method.getName(), name, descriptionOf(tool, name), parameters);
                 tools.add(new JarToolCallback(spec, sessionTools, sessions, agents));
                 LOG.info("Registered tool {} from {}", name, jar.getFileName());
             }

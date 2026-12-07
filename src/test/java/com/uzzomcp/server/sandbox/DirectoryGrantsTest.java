@@ -111,6 +111,21 @@ class DirectoryGrantsTest {
     }
 
     @Test
+    void a_session_temporary_directory_is_readable_and_writable_without_a_grant() throws Exception {
+        sessions.touch("S1");
+        sessions.touch("S2");
+        Path temporary = sessions.temporaryDirectory("S1").orElseThrow();
+
+        then(write("S1", temporary.resolve("scratch.txt"))).isEqualTo("ok");
+        then(read("S1", temporary.resolve("scratch.txt"))).isEqualTo("x");
+        thenThrownBy(() -> read("S2", temporary.resolve("scratch.txt"))).hasMessageContaining("denied");
+
+        sessions.end("S1");
+
+        then(temporary).doesNotExist();
+    }
+
+    @Test
     void a_class_or_jar_file_outside_the_class_path_is_not_readable_even_with_a_grant_elsewhere() throws Exception {
         grants.add("S1", "fs:ro:" + project, Lifetime.SESSION);
 

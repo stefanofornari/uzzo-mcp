@@ -40,6 +40,18 @@ class ToolsOverMcpTest {
         {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"Echo","arguments":{}}}
         """;
 
+    private static final String CALL_UPPER_REQUEST = """
+        {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"Upper","arguments":{"text":"hello"}}}
+        """;
+
+    private static final String CALL_UPPER_MISSING_ARGUMENT_REQUEST = """
+        {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"Upper","arguments":{}}}
+        """;
+
+    private static final String CALL_INTEGER_WRONG_TYPE_REQUEST = """
+        {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"Count","arguments":{"count":"abc"}}}
+        """;
+
     private static final Path TOOLS = createToolsDirectory();
 
     private final HttpClient client = HttpClient.newHttpClient();
@@ -72,12 +84,52 @@ class ToolsOverMcpTest {
         then(response.body()).contains("hello from the jar");
     }
 
+    @Test
+    void parameter_schema_is_listed_and_arguments_reach_the_method() throws Exception {
+        String sessionId = openSession();
+        HttpResponse<String> listed = post(LIST_TOOLS_REQUEST, sessionId);
+
+        then(listed.body()).contains("\"name\":\"Upper\"").contains("\"text\"").contains("\"required\":[\"text\"]");
+
+        HttpResponse<String> called = post(CALL_UPPER_REQUEST, sessionId);
+
+        then(called.statusCode()).isEqualTo(200);
+        then(called.body()).contains("HELLO");
+    }
+
+    @Test
+    void missing_and_wrong_type_arguments_return_safe_tool_errors() throws Exception {
+        String sessionId = openSession();
+
+        HttpResponse<String> missing = post(CALL_UPPER_MISSING_ARGUMENT_REQUEST, sessionId);
+
+        then(missing.statusCode()).isEqualTo(200);
+        then(missing.body()).contains("\"isError\":true").contains("text");
+        then(missing.body()).doesNotContain("at com.uzzomcp");
+
+        HttpResponse<String> wrongType = post(CALL_INTEGER_WRONG_TYPE_REQUEST, sessionId);
+
+        then(wrongType.statusCode()).isEqualTo(200);
+        then(wrongType.body()).contains("\"isError\":true").contains("count");
+        then(wrongType.body()).doesNotContain("invoked").doesNotContain("at com.uzzomcp");
+    }
+
     // --------------------------------------------------------------- helpers
 
     private static Path createToolsDirectory() {
         try {
             Path directory = Files.createTempDirectory("uzzo-tools-");
             TestToolJars.create(directory, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
+            TestToolJars.create(directory, "parameter-tools.jar", "ParameterTools", """
+                import dev.langchain4j.agent.tool.Tool;
+                public class ParameterTools {
+                    @Tool(name = "Upper", value = "Returns text in upper case")
+                    public String upper(String text) { return text.toUpperCase(); }
+
+                    @Tool(name = "Count", value = "Returns the count")
+                    public String count(int count) { return "invoked"; }
+                }
+                """);
             return directory;
         } catch (IOException e) {
             throw new IllegalStateException(e);

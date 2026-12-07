@@ -11,3 +11,4 @@
 3. The state of a session is discarded (loaders closed) when the session ends (`SessionRegistry.onEnd`) and at every registration (`AgentRegistration.onRegistered`), also when the person denies everything. A call in flight while its session is discarded may fail with a class loading error: accepted.
 4. Calls with no MCP session (a tool called directly, as the tests do) share one state under an empty key that is never discarded.
 5. The agent id of the `CallContext` is filled from the registration (`sandbox/US-000034`).
+6. Each session's DotEnv overlays the shared tool configuration with the server-managed `uzzo.dirs.project` value for that session. The property is empty without a registration, and exposing a path does not grant filesystem access.

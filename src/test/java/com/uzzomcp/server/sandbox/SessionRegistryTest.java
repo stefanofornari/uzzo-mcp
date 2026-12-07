@@ -1,5 +1,6 @@
 package com.uzzomcp.server.sandbox;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,6 +86,38 @@ class SessionRegistryTest {
         sessions.touch(null);
 
         then(ended).isEmpty();
+    }
+
+    @Test
+    void temporary_directory_is_optional_and_removed_when_the_session_ends() throws Exception {
+        then(sessions.temporaryDirectory(null)).isEmpty();
+        then(sessions.temporaryDirectory("unknown")).isEmpty();
+
+        sessions.touch("S1");
+        Path temporary = sessions.temporaryDirectory("S1").orElseThrow();
+
+        then(temporary).exists();
+        then(sessions.temporaryDirectoryIfPresent("S1")).contains(temporary);
+
+        sessions.end("S1");
+
+        then(temporary).doesNotExist();
+        then(sessions.temporaryDirectoryIfPresent("S1")).isEmpty();
+        then(sessions.temporaryDirectory("S1")).isEmpty();
+    }
+
+    @Test
+    void closing_the_registry_removes_all_session_temporary_directories() throws Exception {
+        sessions.touch("S1");
+        sessions.touch("S2");
+        Path first = sessions.temporaryDirectory("S1").orElseThrow();
+        Path second = sessions.temporaryDirectory("S2").orElseThrow();
+
+        sessions.close();
+
+        then(first).doesNotExist();
+        then(second).doesNotExist();
+        then(ended).containsExactly("S1", "S2");
     }
 
     @Test

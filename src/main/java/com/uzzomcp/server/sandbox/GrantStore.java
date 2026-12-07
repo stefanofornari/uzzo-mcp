@@ -1,5 +1,6 @@
 package com.uzzomcp.server.sandbox;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -88,6 +89,13 @@ public final class GrantStore {
      */
     public Optional<Grant> findAsking(CallContext call, Predicate<Grant> matches) {
         return lookup(call, matches, true);
+    }
+
+    /** Whether a canonical path is inside the always-readable and writable directory of this call's session. */
+    boolean isSessionTemporaryPath(CallContext call, Path canonicalPath) {
+        return call != null && sessions.temporaryDirectoryIfPresent(call.sessionId())
+            .filter(canonicalPath::startsWith)
+            .isPresent();
     }
 
     private synchronized Optional<Grant> lookup(CallContext call, Predicate<Grant> matches, boolean asking) {

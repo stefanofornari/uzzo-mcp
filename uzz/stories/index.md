@@ -35,6 +35,8 @@
 | tools/US-000026 | Register an Agent and Request Grants | DONE |
 | tools/US-000028 | Give Tools Their Configuration through DotEnv | DONE |
 | tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | DONE |
+| tools/US-000035 | Give Tools Parameters Filled from the Call Arguments | DONE |
+| tools/US-000036 | Give Every Session a Temporary Directory Its Tools May Use | DONE |
 
 ## sandbox
 
