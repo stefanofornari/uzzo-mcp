@@ -57,7 +57,7 @@ What this does not isolate: state shared through the JDK or the server (for exam
 * **Server Startup**:
   - [ ] Self-documented command line for the basic startup options (`--server.port`, `--uzzo.tools.dir`), parsed with picocli before anything starts; `--help`, `-h` or `/h`, or a wrong parameter, shows the syntax message (a wrong parameter with an error and exit status 2)
 * **Tools** (detail in `uzz/stories/tools/scope.md`):
-  - [ ] Tool jars loaded from the tools directory, discovered through `@Tool` and registered through Spring AI MCP; each session gets its own instance of every tool and its own `ToolClassLoader`, created with the agent's base directory and the `DotEnv`
+  - [ ] Tool jars loaded from the tools directory, discovered through `@Tool` (methods may have parameters) and registered through Spring AI MCP; each session gets its own instance of every tool and its own `ToolClassLoader`, created with the agent's base directory and the `DotEnv`
   - [ ] Server tool to register an agent and request grants, and curl scripts in `scripts/` for manual validation
   - [ ] Tools provided: the `GetPublicAddress` demo (`tools/demo-tools.jar`), the file system tools (user-provided jar) and the read-only `shell` tool (`tools/shell-tools.jar`, a pipe-only expression over unix4j commands, output truncated at 2 KB with the full output in a file of the session temporary directory)
   - [ ] Session temporary directory, always allowed to the tools of the session for reading and writing and removed when the session ends
@@ -91,7 +91,7 @@ What this does not isolate: state shared through the JDK or the server (for exam
 * Unattended acceptance of grants (policies, pre-approved agents or projects): to be scoped later
 * Grants that never expire, and any persistence of grants across restarts
 * Network access, external process execution (`exec`), or database access for tools in v1
-* Tools-specific exclusions (logging from tools, `uzzo-tools-unit`, the tool annotation contract beyond a single `String` parameter, reloading tool jars, and for the `shell` tool: file mutation, redirection and other shell syntax, external processes): see `uzz/stories/tools/scope.md`
+* Tools-specific exclusions (logging from tools, `uzzo-tools-unit`, reloading tool jars, and for the `shell` tool: file mutation, redirection and other shell syntax, external processes): see `uzz/stories/tools/scope.md`
 * Per-tool or per-client policies (a single policy applies to all tools)
 * Running on Java 24 or later: the `SecurityManager` is permanently disabled from JDK 24 (the project targets Java 21 LTS), so a replacement sandbox is a separate effort
 

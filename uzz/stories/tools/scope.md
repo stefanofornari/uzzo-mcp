@@ -29,6 +29,7 @@ The tools domain covers how tools are packaged, discovered, created for each ses
   - [ ] Tool jars loaded at startup from the tools directory (default `./tools`, overridable by configuration)
   - [ ] Tool discovery by scanning the jars for classes with LangChain4j `@Tool`-annotated methods, registered through Spring AI MCP
   - [ ] Tool registration and invocation wired through Spring AI MCP
+  - [ ] Tools may have parameters: the parameters of a `@Tool` method are exposed in the tool's MCP input schema and filled from the arguments of the call; missing or invalid arguments are reported as a tool error
 * **Sessions**:
   - [ ] Each session gets its own instance of every tool, created with the base directory given when the agent registered
   - [ ] Each session gets its own `ToolClassLoader` per tool jar, created when the session first uses tools and closed when it ends: tool classes, statics, pools and threads never cross sessions (see Tool threading model)
@@ -64,8 +65,7 @@ The tools domain covers how tools are packaged, discovered, created for each ses
 
 ## Out-of-Scope / Future Enhancements
 * Logging from tools (parked): logging is configured in the server, which opens a given directory to the tools for it; to be scoped once we have settled how resources are opened to tools
-* A `uzzo-tools-unit` jar for tool developers (parked): the `DotEnv` (from `lazyjava-core`) interface or a dummy of it, to unit-test tools and to specify what a tool may use; to be scoped later together with the tool annotation contract
-* The tool annotation contract beyond a single `String` parameter (the `shell` command line): other tools stay parameterless until it is scoped (deferred)
+* A `uzzo-tools-unit` jar for tool developers (parked): the `DotEnv` (from `lazyjava-core`) interface or a dummy of it, to unit-test tools and to specify what a tool may use; to be scoped later
 * Adding, removing or reloading tool jars while the server runs (a restart picks up changes)
 * **`shell` tool: file mutation and redirection** (kept for later investigation): `cp`, `mv`, `rm`, `tee`, and `>` / `>>` redirection. They need read-write grants handled in the shell and are not provided by unix4j.
 * `shell` tool: `paste`, `exit`, and any other command not listed above
