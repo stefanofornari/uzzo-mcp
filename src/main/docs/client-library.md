@@ -1,6 +1,6 @@
 # UzzoMCP client library
 
-`client/uzzo-mcp-client-${project.version}.jar` holds the classes of `com.uzzomcp.client`
+`client/uzzo-mcp-client-${project.version}.jar` holds the classes of `ste.uzzo.mcp.client`
 and nothing else: no server class and no Spring class. Add it to your application's
 classpath together with its dependencies, which the jar does not carry:
 

@@ -15,7 +15,7 @@ This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-
 ## Java Conventions
 
 - Target Java 21 LTS (`java.version` in `pom.xml`).
-- Use `com.uzzomcp` as the root package (the application class is `com.uzzomcp.server.UzzoMcpApplication`).
+- Use `ste.uzzo.mcp` as the root package (the application class is `ste.uzzo.mcp.server.UzzoMcpApplication`).
 - Prefer `final` classes and fields where inheritance or mutation is not required.
 - Use constructor injection for Spring beans; avoid field injection.
 - Keep MCP tool registrations on small, dedicated classes.

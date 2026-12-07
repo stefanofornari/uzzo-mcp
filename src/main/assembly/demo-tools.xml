@@ -14,7 +14,7 @@
             <directory>${project.build.outputDirectory}</directory>
             <outputDirectory></outputDirectory>
             <includes>
-                <include>com/uzzomcp/demo/**</include>
+                <include>ste/uzzo/mcp/demo/**</include>
             </includes>
         </fileSet>
     </fileSets>

@@ -11,7 +11,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.uzzomcp</groupId>
+    <groupId>ste.uzzo.mcp</groupId>
     <artifactId>uzzo-mcp-server</artifactId>
     <version>0.0.0-SNAPSHOT</version>
     <packaging>jar</packaging>
@@ -72,7 +72,7 @@
             <version>${picocli.version}</version>
         </dependency>
 
-        <!-- the client library only (com.uzzomcp.client): provided, so it is not in the server jar;
+        <!-- the client library only (ste.uzzo.mcp.client): provided, so it is not in the server jar;
              the client jar's users add it themselves (docs/client-library.md) -->
         <dependency>
             <groupId>dev.langchain4j</groupId>
@@ -120,9 +120,9 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <excludes>
-                        <exclude>com/uzzomcp/demo/**</exclude>
+                        <exclude>ste/uzzo/mcp/demo/**</exclude>
                         <!-- the client library has a jar of its own (discovery/US-000013) -->
-                        <exclude>com/uzzomcp/client/**</exclude>
+                        <exclude>ste/uzzo/mcp/client/**</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -132,7 +132,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.uzzomcp.server.UzzoMcpApplication</mainClass>
+                    <mainClass>ste.uzzo.mcp.server.UzzoMcpApplication</mainClass>
                 </configuration>
             </plugin>
 
