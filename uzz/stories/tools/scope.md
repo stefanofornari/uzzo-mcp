@@ -69,7 +69,7 @@ One MCP tool, `Shell`, takes a single `String` parameter, a command line, and re
 * `Shell` tool: `paste`, `exit`, and any other command not listed above
 * `Shell` tool: other shell syntax (`;`, `&&`, `||`, `<`, command substitution, globbing, variables, environment expansion, script files)
 * `Shell` tool: running `java`, `mvn` or any external process, in the same JVM or in a spawned one
-* `Shell` tool: one MCP tool per command, structured (JSON) pipeline input, interactive input from the client (stdin), output paging beyond reading the saved file with the shell
+* `Shell` tool: one MCP tool per command, structured (JSON) pipeline input, interactive input from the client (stdin), output paging beyond reading the saved file with the `Shell` tool
 * `Shell` tool: timeout or interruption of running pipelines
 * `Shell` tool: own path checks (the sandbox is the only enforcement)
 
