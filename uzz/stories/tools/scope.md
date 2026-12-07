@@ -18,7 +18,7 @@ The tools domain covers how tools are packaged, discovered, created for each ses
 |------|--------------|--------------|
 | Agent registration | the server itself (not a tool jar) | An agent registers its name, id and the grants it requests |
 | `GetPublicAddress` | `tools/demo-tools.jar` | Reads the public IP address from an external URL; exists to prove that the policy blocks the network |
-| `shell` | `tools/shell-tools.jar` | Runs a pipeline of Unix text commands, read-only |
+| `Shell` | `tools/shell-tools.jar` | Runs a pipeline of Unix text commands, read-only |
 
 All of them, except the registration tool, are ordinary tools: restricted by the sandbox, created per session, discovered through `@Tool`. The final package ships `demo-tools.jar` and `shell-tools.jar` in `tools/` next to the server; both are separate Maven Assembly outputs of the same module, like the client library.
 
@@ -28,8 +28,8 @@ A tool of the server, not of a jar, so it is not restricted by the sandbox. The 
 #### GetPublicAddress
 The first tool of the server. It reads the public IP address from an external internet URL. Tools have no network access in v1, so it exists to prove that the policy blocks it; it is the demonstration of the sandbox, not a useful tool. It is delivered in a separate `demo-tools.jar`.
 
-#### `shell`
-One MCP tool, `shell`, takes a single `String` parameter, a command line, and returns stdout, stderr and an exit code. It is built as its own jar, `tools/shell-tools.jar`, with unix4j bundled (the tools directory is outside the server's classpath, like `demo-tools.jar`). It is restricted by the sandbox like any other tool and performs no path checks of its own: sandbox and grants are the only enforcement.
+#### `Shell`
+One MCP tool, `Shell`, takes a single `String` parameter, a command line, and returns stdout, stderr and an exit code. It is built as its own jar, `tools/shell-tools.jar`, with unix4j bundled (the tools directory is outside the server's classpath, like `demo-tools.jar`). It is restricted by the sandbox like any other tool and performs no path checks of its own: sandbox and grants are the only enforcement.
 
 *Engine.* Commands are provided by tools4j/unix4j (MIT licence, Maven Central, `org.unix4j:unix4j-command:0.6`). unix4j is a Java library with a fluent API, not a shell, so the tool adds a thin layer that turns the expression into a unix4j chain. java-bash-shell was considered and dropped because it carries no licence.
 
@@ -41,7 +41,7 @@ One MCP tool, `shell`, takes a single `String` parameter, a command line, and re
 
 *Results and failures (decision).* Every call returns stdout, stderr and an exit code: 0 on success, non-zero on failure. Unknown commands, unsupported syntax, invalid options and sandbox denials are reported as text on stderr with a non-zero exit code, never as a protocol error. Every call is logged under the server-wide tool-call logging rule (`server/US-000020`).
 
-*Output limit (decision).* Output returned to the client is truncated at 2 KB (2048 bytes, never cutting a UTF-8 character). When the output exceeds the limit, the complete output is saved in a file of the session temporary directory and the result ends with a notice giving the file path and the total size. The client can read the file back with the shell itself (`cat`, `head`, `tail`). Output is streamed to the file once the limit is exceeded, never held in memory in full. There is no timeout in this version.
+*Output limit (decision).* Output returned to the client is truncated at 2 KB (2048 bytes, never cutting a UTF-8 character). When the output exceeds the limit, the complete output is saved in a file of the session temporary directory and the result ends with a notice giving the file path and the total size. The client can read the file back with the `Shell` tool itself (`cat`, `head`, `tail`). Output is streamed to the file once the limit is exceeded, never held in memory in full. There is no timeout in this version.
 
 *Read-only.* `cp`, `mv`, `rm`, `tee` and redirection stay in scope for later investigation; until then, the server provides no tool that modifies files.
 
@@ -58,20 +58,20 @@ One MCP tool, `shell`, takes a single `String` parameter, a command line, and re
 * **Tools provided out of the box**:
   - [ ] Agent registration tool of the server
   - [ ] `GetPublicAddress` demo tool in `tools/demo-tools.jar`, whose network access the policy must block
-  - [ ] `shell` tool in `tools/shell-tools.jar`: a read-only pipeline of unix4j commands, with clear errors for anything else, output truncated at 2 KB with the full output in the session temporary directory, and a spike on unix4j under the sandbox first
+  - [ ] `Shell` tool in `tools/shell-tools.jar`: a read-only pipeline of unix4j commands, with clear errors for anything else, output truncated at 2 KB with the full output in the session temporary directory, and a spike on unix4j under the sandbox first
   - [ ] Final package with `demo-tools.jar` and `shell-tools.jar` in `tools/`
 
 ## Out-of-Scope / Future Enhancements
 * Logging from tools (parked): logging is configured in the server, which opens a given directory to the tools for it; to be scoped once we have settled how resources are opened to tools
 * A `uzzo-tools-unit` jar for tool developers (parked): the `DotEnv` (from `lazyjava-core`) interface or a dummy of it, to unit-test tools and to specify what a tool may use; to be scoped later
 * Adding, removing or reloading tool jars while the server runs (a restart picks up changes)
-* **`shell` tool: file mutation and redirection** (kept for later investigation): `cp`, `mv`, `rm`, `tee`, and `>` / `>>` redirection. They need read-write grants handled in the shell and are not provided by unix4j.
-* `shell` tool: `paste`, `exit`, and any other command not listed above
-* `shell` tool: other shell syntax (`;`, `&&`, `||`, `<`, command substitution, globbing, variables, environment expansion, script files)
-* `shell` tool: running `java`, `mvn` or any external process, in the same JVM or in a spawned one
-* `shell` tool: one MCP tool per command, structured (JSON) pipeline input, interactive input from the client (stdin), output paging beyond reading the saved file with the shell
-* `shell` tool: timeout or interruption of running pipelines
-* `shell` tool: own path checks (the sandbox is the only enforcement)
+* **`Shell` tool: file mutation and redirection** (kept for later investigation): `cp`, `mv`, `rm`, `tee`, and `>` / `>>` redirection. They need read-write grants handled in the `Shell` tool and are not provided by unix4j.
+* `Shell` tool: `paste`, `exit`, and any other command not listed above
+* `Shell` tool: other shell syntax (`;`, `&&`, `||`, `<`, command substitution, globbing, variables, environment expansion, script files)
+* `Shell` tool: running `java`, `mvn` or any external process, in the same JVM or in a spawned one
+* `Shell` tool: one MCP tool per command, structured (JSON) pipeline input, interactive input from the client (stdin), output paging beyond reading the saved file with the shell
+* `Shell` tool: timeout or interruption of running pipelines
+* `Shell` tool: own path checks (the sandbox is the only enforcement)
 
 ## Technical Context & Infrastructure
 * **Development Toolchain**: Java 21 (LTS), Maven (jars built with the Maven Assembly plugin from the single module), LangChain4j `@Tool` annotation, tools4j/unix4j `unix4j-command` 0.6 (MIT) bundled in `tools/shell-tools.jar`
