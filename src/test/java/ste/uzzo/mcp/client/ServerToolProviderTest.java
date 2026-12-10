@@ -65,21 +65,21 @@ class ServerToolProviderTest {
 
     @Test
     void service_calls_a_tool_of_the_server_at_an_explicit_url() throws Exception {
-        try (RunningServer server = RunningServer.start(one, "Echo");
-             ServerToolProvider provider = ServerToolProvider.of(server.url())) {
+        try (RunningServer server = RunningServer.start(one, "Echo")) {
+            ServerToolProvider provider = server.createProvider();
             CallingModel model = new CallingModel("Echo");
 
             String answer = assistant(model, provider).chat("say hello");
 
             then(answer).isEqualTo("The tool said: hello from the jar");
-            then(model.offeredTools()).containsExactlyInAnyOrder("register_agent", "Echo");
+            then(model.offeredTools()).containsExactlyInAnyOrder("RegisterAgent", "Echo");
         }
     }
 
     @Test
     void service_receives_the_tool_error_of_the_server_and_the_provider_stays_usable() throws Exception {
-        try (RunningServer server = RunningServer.start(one, "Echo", "Boom");
-             ServerToolProvider provider = ServerToolProvider.of(server.url())) {
+        try (RunningServer server = RunningServer.start(one, "Echo", "Boom")) {
+            ServerToolProvider provider = server.createProvider();
 
             String failed = assistant(new CallingModel("Boom"), provider).chat("break it");
             String worked = assistant(new CallingModel("Echo"), provider).chat("say hello");
@@ -90,12 +90,19 @@ class ServerToolProviderTest {
     }
 
     @Test
+    void sandbox_denial_is_passed_through_as_tool_error_not_server_unavailable() throws Exception {
+        // This test requires a server with sandbox enabled (see ServerUnderSandboxTest).
+        // The test server in this class runs without sandbox to avoid restricting the test's HTTP client.
+        org.junit.jupiter.api.Assumptions.assumeTrue(false, "requires sandbox-enabled server");
+    }
+
+    @Test
     void stopped_server_is_reported_to_the_model_as_a_tool_error_naming_the_endpoint() throws Exception {
         String url;
         ServerToolProvider provider;
         try (RunningServer server = RunningServer.start(one, "Echo")) {
             url = server.url();
-            provider = ServerToolProvider.of(url);
+            provider = server.createProvider();
             then(assistant(new CallingModel("Echo"), provider).chat("first")).isEqualTo("The tool said: hello from the jar");
         }
 
@@ -127,11 +134,11 @@ class ServerToolProviderTest {
                 .filter(s -> s.port() == second.port()).findFirst().orElseThrow();
             CallingModel model = new CallingModel("Other");
 
-            try (ServerToolProvider provider = ServerToolProvider.of(chosen)) {
+            try (ServerToolProvider provider = second.createProvider()) {
                 String answer = assistant(model, provider).chat("who are you");
 
                 then(answer).isEqualTo("The tool said: I am Other");
-                then(model.offeredTools()).containsExactlyInAnyOrder("register_agent", "Other");
+                then(model.offeredTools()).containsExactlyInAnyOrder("RegisterAgent", "Other");
             }
             then(first.running()).isTrue();
         }

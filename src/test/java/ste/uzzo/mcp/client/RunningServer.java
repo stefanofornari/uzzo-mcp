@@ -42,6 +42,11 @@ final class RunningServer implements AutoCloseable {
             .run("--server.port=0", "--uzzo.tools.dir=" + toolsDir));
     }
 
+    /** Creates a tool provider for this server. */
+    ServerToolProvider createProvider() {
+        return ServerToolProvider.of(url());
+    }
+
     int port() {
         return port;
     }
@@ -64,19 +69,25 @@ final class RunningServer implements AutoCloseable {
     }
 
     /**
-     * Tool {@code Echo} returns "hello from the jar"; {@code Boom} always fails; any other
+     * Tool {@code Echo} returns "hello from the jar"; {@code Boom} always fails;
+     * {@code Connect} tries to open a socket (denied by sandbox); any other
      * name returns "I am NAME".
      */
     private static String source(String className, String toolName) {
         String body = switch (toolName) {
             case "Echo" -> "return \"hello from the jar\";";
             case "Boom" -> "throw new IllegalStateException(\"secret internal detail\");";
+            case "Connect" -> """
+                try (java.net.Socket s = new java.net.Socket("localhost", 80)) {
+                    return "connected";
+                }""";
             default -> "return \"I am " + toolName + "\";";
         };
+        String throwsClause = toolName.equals("Connect") ? "throws Exception " : "";
         return "import dev.langchain4j.agent.tool.Tool;\n"
             + "public class " + className + " {\n"
             + "    @Tool(name = \"" + toolName + "\", value = \"test tool\")\n"
-            + "    public String run() { " + body + " }\n"
+            + "    public String run() " + throwsClause + "{ " + body + " }\n"
             + "}\n";
     }
 }

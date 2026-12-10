@@ -1,6 +1,7 @@
 package ste.uzzo.mcp.client;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -11,6 +12,14 @@ import ste.uzzo.mcp.server.sandbox.CallContext;
 import ste.uzzo.mcp.server.sandbox.GrantStore;
 import ste.uzzo.mcp.server.sandbox.Lifetime;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.service.AiServices;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +38,31 @@ class AgentSessionTest {
 
     interface Assistant {
         String chat(String message);
+    }
+
+    /** Asks for the tool {@code tool}, then answers with what the tool returned. */
+    static final class CallingModel implements ChatModel {
+
+        final List<ChatRequest> requests = new ArrayList<>();
+        private final String tool;
+
+        CallingModel(String tool) {
+            this.tool = tool;
+        }
+
+        @Override
+        public ChatResponse doChat(ChatRequest request) {
+            requests.add(request);
+            ChatMessage last = request.messages().get(request.messages().size() - 1);
+            AiMessage answer = last instanceof ToolExecutionResultMessage result
+                ? AiMessage.from("The tool said: " + result.text())
+                : AiMessage.from(ToolExecutionRequest.builder().id("call-1").name(tool).arguments("{}").build());
+            return ChatResponse.builder().aiMessage(answer).build();
+        }
+
+        List<String> offeredTools() {
+            return requests.get(0).toolSpecifications().stream().map(ToolSpecification::name).toList();
+        }
     }
 
     @TempDir
@@ -124,7 +158,7 @@ class AgentSessionTest {
             provider.endSession();
 
             Assistant assistant = AiServices.builder(Assistant.class)
-                .chatModel(new ServerToolProviderTest.CallingModel("Echo"))
+                .chatModel(new CallingModel("Echo"))
                 .toolProvider(provider)
                 .build();
             thenThrownBy(() -> assistant.chat("say hello"))

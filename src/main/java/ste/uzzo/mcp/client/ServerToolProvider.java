@@ -4,6 +4,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Supplier;
 
 import dev.langchain4j.exception.ToolExecutionException;
 import dev.langchain4j.invocation.InvocationContext;
@@ -33,6 +34,9 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
     private final URI endpoint;
     private final ServerSession session;
 
+    /** Connection factory for testing; when set, it is used instead of the real McpClients. */
+    private static Supplier<McpClients.Connection> testConnectionFactory;
+
     private ServerToolProvider(McpClients.Connection connection, URI endpoint) {
         this.client = connection.client();
         this.endpoint = endpoint;
@@ -42,6 +46,17 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
             .failIfOneServerFails(true)
             .toolWrapper(executor -> new EndpointNaming(executor, endpoint, session))
             .build();
+    }
+
+    /** Sets a test connection factory for the next {@code of} call, then clears it. */
+    static void setTestConnectionFactory(Supplier<McpClients.Connection> factory) {
+        testConnectionFactory = factory;
+    }
+
+    private static Supplier<McpClients.Connection> takeTestConnectionFactory() {
+        Supplier<McpClients.Connection> f = testConnectionFactory;
+        testConnectionFactory = null;
+        return f;
     }
 
     /** The tools of the server found first within {@link ServerDiscovery#DEFAULT_TIMEOUT}. */
@@ -70,6 +85,10 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
 
     /** The tools of the server at {@code endpoint}, without discovery. */
     public static ServerToolProvider of(URI endpoint) {
+        Supplier<McpClients.Connection> testFactory = takeTestConnectionFactory();
+        if (testFactory != null) {
+            return new ServerToolProvider(testFactory.get(), endpoint);
+        }
         return new ServerToolProvider(McpClients.open(endpoint), endpoint);
     }
 
@@ -146,7 +165,7 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
             try {
                 return delegate.execute(request, memoryId);
             } catch (ToolExecutionException e) {
-                throw unavailable(request, e);
+                throw classify(request, e);
             }
         }
 
@@ -156,18 +175,25 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
             try {
                 return delegate.executeWithContext(request, context);
             } catch (ToolExecutionException e) {
-                throw unavailable(request, e);
+                throw classify(request, e);
             }
         }
 
-        private ServerUnavailableException unavailable(ToolExecutionRequest request, Throwable error) {
+        private RuntimeException classify(ToolExecutionRequest request, ToolExecutionException error) {
             Throwable root = error;
             while (root.getCause() != null && root.getCause() != root) {
                 root = root.getCause();
             }
             String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
+            if (isServerSideToolError(reason)) {
+                return error;
+            }
             return new ServerUnavailableException("Tool " + request.name() + " failed: the MCP server at " + endpoint
                 + " cannot be reached (" + reason + "). It may have stopped or moved to another port.");
+        }
+
+        private boolean isServerSideToolError(String reason) {
+            return reason.contains("execution denied") || reason.contains("execution failed");
         }
     }
 }
