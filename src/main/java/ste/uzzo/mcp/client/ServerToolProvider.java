@@ -10,6 +10,7 @@ import dev.langchain4j.exception.ToolExecutionException;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.mcp.McpToolProvider;
+import dev.langchain4j.mcp.client.McpApplicationErrorException;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
@@ -180,20 +181,16 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
         }
 
         private RuntimeException classify(ToolExecutionRequest request, ToolExecutionException error) {
+            if (error instanceof dev.langchain4j.mcp.client.McpApplicationErrorException) {
+                return error;
+            }
             Throwable root = error;
             while (root.getCause() != null && root.getCause() != root) {
                 root = root.getCause();
             }
             String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
-            if (isServerSideToolError(reason)) {
-                return error;
-            }
             return new ServerUnavailableException("Tool " + request.name() + " failed: the MCP server at " + endpoint
                 + " cannot be reached (" + reason + "). It may have stopped or moved to another port.");
-        }
-
-        private boolean isServerSideToolError(String reason) {
-            return reason.contains("execution denied") || reason.contains("execution failed");
         }
     }
 }
