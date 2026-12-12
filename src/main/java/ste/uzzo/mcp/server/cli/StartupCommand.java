@@ -53,6 +53,7 @@ public final class StartupCommand implements Callable<Integer>, Safe {
 
     private Integer port;
     private String toolsDirectory;
+    private String address;
 
     @Option(names = {"-h", "--help", "/h"}, usageHelp = true, description = "Show this help and exit.")
     private boolean help;
@@ -99,10 +100,20 @@ public final class StartupCommand implements Callable<Integer>, Safe {
         this.toolsDirectory = toolsDirectory;
     }
 
+    @Option(
+        names = "--server.address",
+        paramLabel = "<address>",
+        description = "Network interface address to bind, also used for mDNS advertisement (default: all interfaces)."
+    )
+    void setAddress(String address) {
+        this.address = address;
+    }
+
     @Override
     public Integer call() {
         List<String> arguments = new ArrayList<>();
         safe(port, value -> arguments.add("--server.port=" + value));
+        safe(address, value -> arguments.add("--server.address=" + value));
         safe(toolsDirectory, value -> arguments.add("--uzzo.tools.dir=" + value));
 
         launcher.accept(arguments.toArray(new String[0]));

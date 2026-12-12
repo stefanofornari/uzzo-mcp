@@ -106,6 +106,25 @@ class StartupCommandTest {
     }
 
     @Test
+    void server_address_is_accepted_with_equals_or_space_and_passed_to_spring() {
+        then(run("--server.address=192.168.1.176")).isEqualTo(0);
+        then(run("--server.address", "192.168.1.176", "--server.port=8990")).isEqualTo(0);
+
+        then(started).containsExactly(
+            List.of("--server.address=192.168.1.176"),
+            List.of("--server.port=8990", "--server.address=192.168.1.176")
+        );
+        then(err.toString()).isEmpty();
+    }
+
+    @Test
+    void help_documents_the_server_address_option() {
+        run("--help");
+
+        then(out.toString()).contains("--server.address=<address>");
+    }
+
+    @Test
     void port_zero_means_a_random_port_and_is_accepted() {
         int status = run("--server.port=0");
 
