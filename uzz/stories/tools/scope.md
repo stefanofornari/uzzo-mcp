@@ -64,7 +64,7 @@ One MCP tool, `Shell`, takes a single `String` parameter, a command line, and re
   - [ ] Final package with `demo-tools.jar` and `shell-tools.jar` in `tools/`
 
 ## Out-of-Scope / Future Enhancements
-* Logging from tools (parked): logging is configured in the server, which opens a given directory to the tools for it; to be scoped once we have settled how resources are opened to tools
+* Logging configuration from tools: tools can create loggers and log (`java.util.logging`, configured by the server; see `sandbox/US-000021` notes), but cannot configure logging; writing logs to a directory opened to tools is to be scoped once we have settled how resources are opened to tools
 * A `uzzo-tools-unit` jar for tool developers (parked): the `DotEnv` (from `lazyjava-core`) interface or a dummy of it, to unit-test tools and to specify what a tool may use; to be scoped later
 * Adding, removing or reloading tool jars while the server runs (a restart picks up changes)
 * **`Shell` tool: file mutation and redirection** (kept for later investigation): `cp`, `mv`, `rm`, `tee`, and `>` / `>>` redirection. They need read-write grants handled in the `Shell` tool and are not provided by unix4j.

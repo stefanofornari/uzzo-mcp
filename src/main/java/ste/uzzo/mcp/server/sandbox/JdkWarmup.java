@@ -93,6 +93,7 @@ final class JdkWarmup {
         step(() -> {
             Logger logger = Logger.getLogger("uzzo.warmup");
             logger.isLoggable(Level.FINE);
+            logger.log(Level.FINEST, "warm-up"); // makes the default handlers be set up before the manager is installed
             return new SimpleFormatter().format(new LogRecord(Level.INFO, "warm-up"));
         });
         step(() -> new Sample(1, "x") + " " + new Sample(1, "x").hashCode() + new Sample(1, "x").equals(new Sample(2, "y")));

@@ -18,6 +18,7 @@ import java.security.SecurityPermission;
 import java.util.Optional;
 import java.util.PropertyPermission;
 import java.util.Set;
+import java.util.logging.LoggingPermission;
 
 /**
  * The server's {@link SecurityManager}.
@@ -90,6 +91,7 @@ public final class SandboxSecurityManager extends SecurityManager {
         new java.util.concurrent.CompletableFuture<Boolean>().complete(Boolean.TRUE);
         Lifetime.values();
         Grant.class.getName();
+        STACK.walk(frames -> frames.count());
     }
 
     /** The manager's own work (finding out what a class is) must not be checked again. */
@@ -153,6 +155,9 @@ public final class SandboxSecurityManager extends SecurityManager {
         if (isInternetSupport(permission)) {
             return hasInternetGrant(null);
         }
+        if (permission instanceof LoggingPermission) {
+            return jdkIsSettingUpLogging();
+        }
         if (permission instanceof RuntimePermission && "getClassLoader".equals(permission.getName())) {
             return !askedByTool(CLASS_LOADER_APIS);
         }
@@ -161,6 +166,25 @@ public final class SandboxSecurityManager extends SecurityManager {
         }
         return false;
     }
+
+    /** The steps of {@code java.util.logging} that ask for the control permission to set itself up. */
+    private static final Set<String> LOGGING_SETUP_STEPS = Set.of(
+        "doSetParent", "initStatic", "initializeGlobalHandlers", "loadLoggerHandlers"
+    );
+
+    /**
+     * A tool that creates a logger or logs for the first time makes the JDK set the logger and the default
+     * handlers up, which it does in a {@code doPrivileged} block that this manager ignores. That is
+     * allowed, because it is the JDK that changes the configuration; a tool that does it directly
+     * ({@code setLevel}, {@code addHandler}, {@code reset}...) has none of those steps on the stack and is denied.
+     */
+    private boolean jdkIsSettingUpLogging() {
+        return STACK.walk(frames -> frames.anyMatch(frame ->
+            "java.util.logging.LogManager".equals(frame.getClassName())
+                && LOGGING_SETUP_STEPS.contains(frame.getMethodName())));
+    }
+
+    private static final StackWalker STACK = StackWalker.getInstance();
 
     /**
      * Class loading reads class and jar files from the JDK, the class path and the tool jars,

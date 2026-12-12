@@ -59,6 +59,18 @@ class DenyByDefaultTest {
         then(tool.call("{}")).isEqualTo("7Point[x=1, y=2]");
     }
 
+    @Test
+    void tool_can_create_a_logger_and_log() throws Exception {
+        ToolCallback tool = tool("LoggingTool", """
+            java.util.logging.Logger log = java.util.logging.Logger.getLogger("tool.logging." + System.nanoTime());
+            log.logp(java.util.logging.Level.INFO, "LoggingTool", "run", () -> "from the tool");
+            log.info("again");
+            return "logged";
+            """);
+
+        then(tool.call("{}")).isEqualTo("logged");
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("whatIsNeverGranted")
     void tool_cannot_do_what_is_never_granted(String name, String body, String reason) throws Exception {
@@ -87,6 +99,7 @@ class DenyByDefaultTest {
             Arguments.of("ContextLoader", "return String.valueOf(Thread.currentThread().getContextClassLoader());", "getClassLoader"),
             Arguments.of("SetContextLoader", "Thread.currentThread().setContextClassLoader(null); return \"set\";", "setContextClassLoader"),
             Arguments.of("LoadLibrary", "System.loadLibrary(\"zip\"); return \"loaded\";", "loadLibrary"),
+            Arguments.of("ConfigureLogging", "java.util.logging.Logger.getLogger(\"\").setLevel(java.util.logging.Level.OFF); return \"set\";", "LoggingPermission"),
             Arguments.of("ShutdownHook", "Runtime.getRuntime().addShutdownHook(new Thread(() -> { })); return \"added\";", "shutdownHooks"),
             Arguments.of("RedirectOut", "System.setOut(System.out); return \"redirected\";", "setIO"),
             Arguments.of("ShutDownPool", """

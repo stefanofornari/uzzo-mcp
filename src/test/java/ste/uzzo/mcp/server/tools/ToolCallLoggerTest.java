@@ -4,15 +4,16 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
+import java.util.ArrayList;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
 
 import static org.assertj.core.api.BDDAssertions.then;
@@ -29,13 +30,18 @@ class ToolCallLoggerTest {
     @TempDir
     Path tools;
 
-    private final ListAppender<ILoggingEvent> log = new ListAppender<>();
-    private final Logger logger = (Logger) LoggerFactory.getLogger(ToolCallLogger.class);
+    private final List<LogRecord> log = new ArrayList<>();
+    private final Handler handler = new Handler() {
+        @Override public void publish(LogRecord record) { log.add(record); }
+        @Override public void flush() { }
+        @Override public void close() { }
+    };
+    // held by the test: JUL keeps loggers weakly
+    private final Logger logger = Logger.getLogger(ToolCallLogger.class.getName());
 
     @BeforeEach
     void capture() throws IOException {
-        log.start();
-        logger.addAppender(log);
+        logger.addHandler(handler);
 
         TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
         TestToolJars.create(tools, "denied.jar", "DeniedTool", tool("DeniedTool", "Denied",
@@ -48,7 +54,7 @@ class ToolCallLoggerTest {
 
     @AfterEach
     void release() {
-        logger.detachAppender(log);
+        logger.removeHandler(handler);
     }
 
     @Test
@@ -58,7 +64,7 @@ class ToolCallLoggerTest {
         then(messages()).hasSize(2);
         then(messages().get(0)).isEqualTo("Tool call started: Echo");
         then(messages().get(1)).startsWith("Tool call finished: Echo status=OK duration=").endsWith("ms");
-        then(log.list).allSatisfy(event -> then(event.getLevel()).isEqualTo(Level.INFO));
+        then(log).allSatisfy(event -> then(event.getLevel()).isEqualTo(Level.INFO));
     }
 
     @Test
@@ -89,9 +95,9 @@ class ToolCallLoggerTest {
         thenThrownBy(() -> tool("Denied").call("{}")).isInstanceOf(IllegalStateException.class);
         thenThrownBy(() -> tool("Boom").call("{}")).isInstanceOf(IllegalStateException.class);
 
-        then(log.list).allSatisfy(event -> {
-            then(event.getThrowableProxy()).isNull();
-            then(event.getFormattedMessage()).doesNotContain("\tat ").doesNotContain("\n");
+        then(log).allSatisfy(event -> {
+            then(event.getThrown()).isNull();
+            then(event.getMessage()).doesNotContain("\tat ").doesNotContain("\n");
         });
     }
 
@@ -131,7 +137,7 @@ class ToolCallLoggerTest {
     // --------------------------------------------------------------- helpers
 
     private List<String> messages() {
-        return log.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        return log.stream().map(LogRecord::getMessage).toList();
     }
 
     private ToolCallback tool(String name) {

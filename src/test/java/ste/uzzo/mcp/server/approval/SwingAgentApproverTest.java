@@ -31,7 +31,7 @@ class SwingAgentApproverTest {
         }, () -> true);
 
         then(approver.decide(request("UzzoCoder")).get(0).granted()).isFalse();
-        then(output.getAll()).contains("WARN").contains("UzzoCoder").contains("no display");
+        then(output.getAll()).contains("WARNING").contains("UzzoCoder").contains("no display");
     }
 
     @Test
@@ -109,7 +109,7 @@ class SwingAgentApproverTest {
         try (var call = call()) {
             then(approver.allow(call, "https:r:/")).isFalse();
         }
-        then(output.getAll()).contains("WARN").contains("WebFetch").contains("no display");
+        then(output.getAll()).contains("WARNING").contains("WebFetch").contains("no display");
     }
 
     @Test
