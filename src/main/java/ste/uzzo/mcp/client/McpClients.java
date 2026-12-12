@@ -3,7 +3,9 @@ package ste.uzzo.mcp.client;
 import java.net.InetAddress;
 import java.net.URI;
 import java.time.Duration;
+import java.util.function.Function;
 
+import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
@@ -19,7 +21,21 @@ public final class McpClients {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
+    /** HTTP client builder factory for testing; when set, it is used instead of the default JDK client. */
+    private static Function<URI, HttpClientBuilder> testHttpClientBuilderFactory;
+
     private McpClients() {
+    }
+
+    /** Sets a test HTTP client builder factory for the next {@code open} call, then clears it. */
+    static void setTestHttpClientBuilderFactory(Function<URI, HttpClientBuilder> factory) {
+        testHttpClientBuilderFactory = factory;
+    }
+
+    private static Function<URI, HttpClientBuilder> takeTestHttpClientBuilderFactory() {
+        Function<URI, HttpClientBuilder> f = testHttpClientBuilderFactory;
+        testHttpClientBuilderFactory = null;
+        return f;
     }
 
     /** A client for the server found first within {@link ServerDiscovery#DEFAULT_TIMEOUT}. */
@@ -73,10 +89,22 @@ public final class McpClients {
         if (endpoint == null || endpoint.getScheme() == null || !endpoint.getScheme().startsWith("http")) {
             throw new ServerConnectionException("Not a valid server URL (http or https expected): " + endpoint, null);
         }
-        StreamableHttpMcpTransport transport = StreamableHttpMcpTransport.builder()
-            .url(endpoint.toString())
-            .timeout(CONNECT_TIMEOUT)
-            .build();
+
+        StreamableHttpMcpTransport transport;
+        Function<URI, HttpClientBuilder> testFactory = takeTestHttpClientBuilderFactory();
+        if (testFactory != null) {
+            HttpClientBuilder testBuilder = testFactory.apply(endpoint);
+            transport = StreamableHttpMcpTransport.builder()
+                .url(endpoint.toString())
+                .httpClientBuilder(testBuilder)
+                .build();
+        } else {
+            transport = StreamableHttpMcpTransport.builder()
+                .url(endpoint.toString())
+                .timeout(CONNECT_TIMEOUT)
+                .build();
+        }
+
         try {
             McpClient client = DefaultMcpClient.builder()
                 .transport(transport)

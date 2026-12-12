@@ -59,7 +59,7 @@ class McpStreamableHttpEndpointTest {
         HttpResponse<String> response = post(LIST_TOOLS_REQUEST, sessionId);
 
         then(response.statusCode()).isEqualTo(200);
-        then(response.body()).contains("\"name\":\"register_agent\"");
+        then(response.body()).contains("\"name\":\"RegisterAgent\"");
     }
 
     @Test

@@ -12,13 +12,13 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.util.json.JsonParser;
 
 /**
- * The tool {@code register_agent} (tools/US-000026): a tool of the server, not of a tool jar,
+ * The tool {@code RegisterAgent} (tools/US-000026): a tool of the server, not of a tool jar,
  * so it is not sandboxed. A refusal of the person is a result, not an error; an invalid
  * request is an error that names what is wrong.
  */
 final class RegisterAgentCallback implements ToolCallback {
 
-    static final String NAME = "register_agent";
+    static final String NAME = "RegisterAgent";
 
     private static final String SCHEMA = """
         {"type":"object","properties":{

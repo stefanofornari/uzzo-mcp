@@ -21,7 +21,9 @@ This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-
 - Keep MCP tool registrations on small, dedicated classes.
 - Use lazyjava library (see library/lazyjava/getting-started.md):
   - Use annotations to validate parameters at runtime
-  - Use Safe for null-safe utilities and validation
+  - Use `Safe` from `lazyjava-core` for null-safe utilities and validation when it preserves behavior and makes the code clearer. Its helpers are default instance methods: classes that use them should `implement Safe` and call the methods directly; do not use static imports.
+  - Prefer `safe(value, consumer)` or `ifNotNull(value, runnable)` for simple work guarded by a null check. Use `requireNonNull`, `requireFullyNonNull`, `requireNonEmpty`, or `requireNonBlank` only when their validation and exception behavior matches the intended contract.
+  - Keep explicit null checks for early returns, value/default selection, compound conditions, checked-exception handling, or other control flow that `Safe` would obscure or cannot express.
 
 ## Testing Conventions
 

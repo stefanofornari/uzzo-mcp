@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Registers an agent with a plain HTTP request, without the model (transport/US-000030): the
- * same four fields, validation, dialog and result as the tool {@code register_agent}, in the
+ * same four fields, validation, dialog and result as the tool {@code RegisterAgent}, in the
  * MCP session named by the {@code Mcp-Session-Id} header. Errors are a JSON object with an
  * {@code error} message; no stack trace is returned.
  */

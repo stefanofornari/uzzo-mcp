@@ -28,6 +28,7 @@ import javax.swing.border.EmptyBorder;
 import ste.uzzo.mcp.server.sandbox.GrantDescription;
 import ste.uzzo.mcp.server.sandbox.GrantStore;
 import ste.uzzo.mcp.server.sandbox.Lifetime;
+import ste.lazyjava.safe.Safe;
 
 /**
  * What the person sees when an agent asks for grants (server/US-000027): who asks, what for in
@@ -37,7 +38,7 @@ import ste.uzzo.mcp.server.sandbox.Lifetime;
  * <p>
  * The agent name and id come from the agent: they are shown as they are, never as markup.
  */
-final class ApprovalPanel extends JPanel {
+final class ApprovalPanel extends JPanel implements Safe {
 
     static final int MAX_MINUTES = (int) GrantStore.MAX_DURATION.toMinutes();
     static final int DEFAULT_MINUTES = (int) GrantStore.DEFAULT_DURATION.toMinutes();
@@ -147,10 +148,10 @@ final class ApprovalPanel extends JPanel {
         JTextArea what = wrapped(description.text(), "grant-text-" + number, 376);
         what.setFont(what.getFont().deriveFont(Font.BOLD));
         text.add(what);
-        if (description.warning() != null) {
+        safe(description.warning(), message -> {
             text.add(Box.createVerticalStrut(8));
-            text.add(warning(description.warning(), number));
-        }
+            text.add(warning(message, number));
+        });
         text.add(Box.createVerticalStrut(10));
         text.add(chooser(number));
         card.add(text, BorderLayout.CENTER);

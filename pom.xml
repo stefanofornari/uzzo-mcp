@@ -11,15 +11,16 @@
         <relativePath/>
     </parent>
 
-    <groupId>ste.uzzo.mcp</groupId>
+    <groupId>com.github.stefanofornari</groupId>
     <artifactId>uzzo-mcp-server</artifactId>
-    <version>0.0.0-SNAPSHOT</version>
+    <version>${revision}</version>
     <packaging>jar</packaging>
 
     <name>UzzoMCP Server</name>
     <description>Java 21 MCP Server executing tools under a custom JVM SecurityManager</description>
 
     <properties>
+        <revision>0.0.0-SNAPSHOT</revision>
         <java.version>21</java.version>
         <spring-ai.version>2.1.0</spring-ai.version>
         <!-- langchain4j-core: the @Tool annotation used to discover tools (server) -->

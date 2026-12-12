@@ -13,6 +13,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 import picocli.CommandLine.UnmatchedArgumentException;
+import ste.lazyjava.safe.Safe;
 
 /**
  * The command line of the server: the basic startup options, declared once and documented
@@ -31,6 +32,7 @@ import picocli.CommandLine.UnmatchedArgumentException;
     footer = {
         "  uzzo-mcp --server.port=8990",
         "  uzzo-mcp --uzzo.tools.dir=/opt/uzzo/tools",
+        "  uzzo-mcp --server.address=192.168.1.144",
         "",
         "Other settings: config/application.properties, or -D options in JAVA_OPTS."
     },
@@ -40,7 +42,7 @@ import picocli.CommandLine.UnmatchedArgumentException;
         "2:Wrong command line"
     }
 )
-public final class StartupCommand implements Callable<Integer> {
+public final class StartupCommand implements Callable<Integer>, Safe {
 
     private static final int MAX_PORT = 65535;
 
@@ -100,12 +102,8 @@ public final class StartupCommand implements Callable<Integer> {
     @Override
     public Integer call() {
         List<String> arguments = new ArrayList<>();
-        if (port != null) {
-            arguments.add("--server.port=" + port);
-        }
-        if (toolsDirectory != null) {
-            arguments.add("--uzzo.tools.dir=" + toolsDirectory);
-        }
+        safe(port, value -> arguments.add("--server.port=" + value));
+        safe(toolsDirectory, value -> arguments.add("--uzzo.tools.dir=" + value));
 
         launcher.accept(arguments.toArray(new String[0]));
         return 0;

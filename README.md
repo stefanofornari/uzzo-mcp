@@ -41,6 +41,27 @@ All authoritative project definitions, standards, requirements, and user stories
 - **Authoritative Actors / Users**: [`uzz/stories/users.md`](uzz/stories/users.md)  
 - **Stories Backlog Index**: [`uzz/stories/index.md`](uzz/stories/index.md)
 
+## Maven artifacts
+
+The server and client library are built and installed as separate Maven artifacts:
+
+```sh
+mvn install                                  # build and install uzzo-mcp-server
+mvn -f client/pom.xml install                # build and install uzzo-mcp-client
+```
+
+Use the client library from another Maven project:
+
+```xml
+<dependency>
+    <groupId>com.github.stefanofornari</groupId>
+    <artifactId>uzzo-mcp-client</artifactId>
+    <version>${uzzo-mcp.version}</version>
+</dependency>
+```
+
+Set `uzzo-mcp.version` to the release or snapshot version being used. See [docs/client-library.md](docs/client-library.md) for usage.
+
 ## Run from the distribution package
 
 ```
@@ -48,10 +69,21 @@ mvn clean package
 cd target/uzzo-mcp-server-<version>      # or unpack target/uzzo-mcp-server-<version>.tar.gz
 bin/uzzo-mcp                             # random free port, written to the log
 bin/uzzo-mcp --server.port=8990          # explicit port
+bin/uzzo-mcp --server.address=192.168.1.144  # bind to specific interface (also for mDNS)
 bin/uzzo-mcp --help                      # the options (also -h, /h); a wrong option shows them too
 ```
 
 The package holds `bin/` (launcher), `lib/` (server jar), `config/` (`application.properties`, optional `uzzo-mcp.conf` with JVM options), `tools/` (tool jars) and `log/`. The MCP endpoint is `http://localhost:<port>/mcp`. `bin/dbg uzzo-mcp` starts the server with a debugger port (5005) open. The package ships `tools/demo-tools.jar` with the `GetPublicAddress` demo tool.
+
+### Binding to a specific network interface
+
+When the machine has multiple network interfaces (e.g. Wi-Fi, Docker bridges, VPN), the server binds to `0.0.0.0` by default and mDNS auto-detects an interface. If mDNS advertises the wrong IP, bind to the desired interface:
+
+```
+bin/uzzo-mcp --server.address=192.168.1.144
+```
+
+This sets both the HTTP server bind address and the mDNS advertisement interface. The same option works in `config/application.properties` (`server.address=192.168.1.144`) or as a JVM option (`-Dserver.address=192.168.1.144`).
 
 ## Try it with curl
 

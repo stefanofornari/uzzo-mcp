@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
 import ste.uzzo.mcp.server.sandbox.ToolClassLoader;
+import ste.lazyjava.safe.Safe;
 import dev.langchain4j.agent.tool.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +31,7 @@ import ste.lazyjava.dotenv.DotEnv;
  * security manager recognises it as tool code. A tool is a method annotated with LangChain4j's {@code @Tool}.
  * A jar that cannot be read, or a class that cannot be loaded, is skipped with a warning.
  */
-public final class ToolJarLoader {
+public final class ToolJarLoader implements Safe {
 
     private static final Logger LOG = LoggerFactory.getLogger(ToolJarLoader.class);
 
@@ -66,12 +67,8 @@ public final class ToolJarLoader {
         this.sessions = sessions;
         this.agents = agents;
         this.sessionTools = new SessionTools(dotEnv, agents, sessions);
-        if (sessions != null) {
-            sessions.onEnd(sessionTools::discard);
-        }
-        if (agents != null) {
-            agents.onRegistered(sessionTools::discard);
-        }
+        safe(sessions, registry -> registry.onEnd(sessionTools::discard));
+        safe(agents, registration -> registration.onRegistered(sessionTools::discard));
     }
 
     /** Scans the tools directory once and returns the tools found. */

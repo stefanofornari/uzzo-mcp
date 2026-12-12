@@ -18,7 +18,7 @@ import ste.uzzo.mcp.server.sandbox.SessionRegistry;
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 
-/** The tool register_agent as an MCP client calls it (tools/US-000026). */
+/** The tool RegisterAgent as an MCP client calls it (tools/US-000026). */
 class RegisterAgentCallbackTest {
 
     private final SessionRegistry sessions = new SessionRegistry(Clock.systemUTC(), Duration.ofMinutes(30));
@@ -64,7 +64,7 @@ class RegisterAgentCallbackTest {
 
     @Test
     void the_tool_is_described_for_the_client() {
-        then(tool.getToolDefinition().name()).isEqualTo("register_agent");
+        then(tool.getToolDefinition().name()).isEqualTo("RegisterAgent");
         then(tool.getToolDefinition().inputSchema()).contains("basedir").contains("grants");
     }
 }

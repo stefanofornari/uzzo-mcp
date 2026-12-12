@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import ste.uzzo.mcp.server.sandbox.CallContext;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
+import ste.lazyjava.safe.Safe;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.mcp.McpToolUtils;
@@ -16,7 +17,7 @@ import org.springframework.ai.tool.definition.ToolDefinition;
  * A tool found in a tool jar: a method annotated with LangChain4j's {@code @Tool},
  * exposed to Spring AI MCP as a {@link ToolCallback}.
  */
-final class JarToolCallback implements ToolCallback {
+final class JarToolCallback implements ToolCallback, Safe {
 
     private final ToolSpec spec;
     private final SessionTools tools;
@@ -63,9 +64,7 @@ final class JarToolCallback implements ToolCallback {
         ToolCallLogger.started(name);
 
         String sessionId = sessionId(toolContext);
-        if (sessions != null) {
-            sessions.touch(sessionId);
-        }
+        safe(sessions, registry -> registry.touch(sessionId));
 
         AgentRegistration.Agent agent = agents == null ? null : agents.agent(sessionId).orElse(null);
         try (CallContext ignored = CallContext.begin(sessionId, agent == null ? null : agent.id(),
