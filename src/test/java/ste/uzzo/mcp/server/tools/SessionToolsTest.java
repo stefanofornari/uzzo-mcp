@@ -61,6 +61,61 @@ class SessionToolsTest {
         then(sessionTools.type("S1", counter)).isNotSameAs(sessionTools.type("S2", counter));
     }
 
+    private List<ToolSpec> jar(String jarName, java.util.Map<String, String> sources, String... toolClasses) throws Exception {
+        Path jar = TestToolJars.create(tools, jarName, sources);
+        return java.util.Arrays.stream(toolClasses)
+            .map(type -> new ToolSpec(jar, type, "go", type, type, List.of()))
+            .toList();
+    }
+
+    private static final java.util.Map<String, String> TWO_TOOLS = java.util.Map.of(
+        "Library", "public class Library { static int count; static int next() { return ++count; } public static void touch() {} }",
+        "ToolA", "public class ToolA { public String go() { return String.valueOf(Library.next()); } public String again() { return go(); } }",
+        "ToolB", "public class ToolB { public String go() { return String.valueOf(Library.next()); } }");
+
+    @Test
+    void two_tools_of_one_jar_do_not_share_state() throws Exception {
+        List<ToolSpec> specs = jar("two.jar", TWO_TOOLS, "ToolA", "ToolB");
+
+        then(call("S1", specs.get(0))).isEqualTo("1");
+        then(call("S1", specs.get(1))).isEqualTo("1");
+        then(sessionTools.type("S1", specs.get(0)).getClassLoader()).isNotSameAs(sessionTools.type("S1", specs.get(1)).getClassLoader());
+    }
+
+    @Test
+    void the_methods_of_one_tool_share_the_instance_and_the_loader() throws Exception {
+        ToolSpec go = jar("two.jar", TWO_TOOLS, "ToolA").get(0);
+        ToolSpec again = new ToolSpec(go.jar(), go.className(), "again", "again", "again", List.of());
+
+        SessionTools.Bound first = sessionTools.bound("S1", go);
+        SessionTools.Bound second = sessionTools.bound("S1", again);
+
+        then(second.instance()).isSameAs(first.instance());
+        then(second.method().getDeclaringClass().getClassLoader()).isSameAs(first.method().getDeclaringClass().getClassLoader());
+    }
+
+    @Test
+    void a_loader_knows_its_tool_as_jar_and_class() throws Exception {
+        ToolSpec spec = jar("two.jar", TWO_TOOLS, "ToolA").get(0);
+
+        then(((ste.uzzo.mcp.server.sandbox.ToolClassLoader) sessionTools.type("S1", spec).getClassLoader()).tool())
+            .isEqualTo("two.jar!ToolA");
+    }
+
+    @Test
+    void ending_the_session_closes_the_loader_of_every_tool() throws Exception {
+        List<ToolSpec> specs = jar("two.jar", TWO_TOOLS, "ToolA", "ToolB");
+        sessions.touch("S1");
+        ClassLoader a = sessionTools.type("S1", specs.get(0)).getClassLoader();
+        ClassLoader b = sessionTools.type("S1", specs.get(1)).getClassLoader();
+
+        sessions.end("S1");
+
+        // a closed loader no longer reads its jar: the other tool's class, never loaded by it, cannot be found
+        thenThrownBy(() -> a.loadClass("ToolB")).isInstanceOf(ClassNotFoundException.class);
+        thenThrownBy(() -> b.loadClass("ToolA")).isInstanceOf(ClassNotFoundException.class);
+    }
+
     @Test
     void the_instance_is_created_with_the_base_directory_of_the_agent() throws Exception {
         ToolSpec based = tool("Based", "public class Based { java.nio.file.Path base; "

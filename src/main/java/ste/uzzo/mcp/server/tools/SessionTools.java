@@ -17,8 +17,8 @@ import ste.lazyjava.dotenv.DotEnv;
 
 /**
  * The tool classes and tool instances of each MCP session (tools/US-000029). Every session gets its
- * own {@link ToolClassLoader} for each tool jar, so the statics, pools and threads of a tool never
- * cross sessions, and its own instance of each tool class, created at the first call with the
+ * own {@link ToolClassLoader} for each tool class, so the statics, pools and threads of a tool never
+ * cross sessions or tools, and its own instance of each tool class, created at the first call with the
  * session's {@link DotEnv} and the base directory of the session's agent. They are dropped when the
  * session ends or the agent registers again.
  */
@@ -37,7 +37,7 @@ final class SessionTools {
     }
 
     private static final class State {
-        final Map<Path, ToolClassLoader> loaders = new HashMap<>();
+        final Map<String, ToolClassLoader> loaders = new HashMap<>();
         final Map<String, Bound> bound = new HashMap<>();
     }
 
@@ -97,10 +97,11 @@ final class SessionTools {
     }
 
     private Bound create(String sessionId, State state, ToolSpec spec) throws ReflectiveOperationException, IOException {
-        ToolClassLoader loader = state.loaders.get(spec.jar());
+        String key = spec.className() + "@" + spec.jar();
+        ToolClassLoader loader = state.loaders.get(key);
         if (loader == null) {
-            loader = new ToolClassLoader(spec.jar().toUri().toURL(), SessionTools.class.getClassLoader());
-            state.loaders.put(spec.jar(), loader);
+            loader = new ToolClassLoader(spec.jar().toUri().toURL(), spec.className(), SessionTools.class.getClassLoader());
+            state.loaders.put(key, loader);
         }
         Class<?> type = Class.forName(spec.className(), true, loader);
         Constructor<?> constructor = ToolConstructors.choose(type);

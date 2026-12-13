@@ -28,23 +28,32 @@ public final class TestToolJars {
      * and packs it in {@code directory/jarName}.
      */
     public static Path create(Path directory, String jarName, String className, String source) throws IOException {
+        return create(directory, jarName, java.util.Map.of(className, source));
+    }
+
+    /** Compiles several classes of the default package (class name to source) into one jar. */
+    public static Path create(Path directory, String jarName, java.util.Map<String, String> sources) throws IOException {
         Path work = Files.createTempDirectory(directory, "build-");
-        Path sourceFile = work.resolve(className + ".java");
-        Files.writeString(sourceFile, source);
+        java.util.List<String> sourceFiles = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, String> source : sources.entrySet()) {
+            Path sourceFile = work.resolve(source.getKey() + ".java");
+            Files.writeString(sourceFile, source.getValue());
+            sourceFiles.add(sourceFile.toString());
+        }
+        String className = String.join(",", sources.keySet());
 
         Path classes = Files.createDirectory(work.resolve("classes"));
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        int result = compiler.run(
-            null, null, null,
+        java.util.List<String> arguments = new java.util.ArrayList<>(java.util.List.of(
             "-cp", String.join(java.io.File.pathSeparator,
                 locationOf(Tool.class),
                 locationOf(ste.uzzo.mcp.server.sandbox.ContextProbe.class), // test classes a tool may call
                 locationOf(ste.uzzo.mcp.server.sandbox.CallContext.class),
                 locationOf(ste.lazyjava.dotenv.DotEnv.class)), // what a tool may be given (tools/US-000028)
             "-parameters",
-            "-d", classes.toString(),
-            sourceFile.toString()
-        );
+            "-d", classes.toString()));
+        arguments.addAll(sourceFiles);
+        int result = compiler.run(null, null, null, arguments.toArray(String[]::new));
         if (result != 0) {
             throw new IOException("Cannot compile test tool " + className);
         }

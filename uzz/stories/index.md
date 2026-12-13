@@ -37,7 +37,7 @@
 | tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | DONE |
 | tools/US-000035 | Give Tools Parameters Filled from the Call Arguments | DONE |
 | tools/US-000036 | Give Every Session a Temporary Directory Its Tools May Use | DONE |
-| tools/US-000037 | Give Every Tool Class Its Own Class Loader | TODO |
+| tools/US-000037 | Give Every Tool Class Its Own Class Loader | DONE |
 
 ## sandbox
 

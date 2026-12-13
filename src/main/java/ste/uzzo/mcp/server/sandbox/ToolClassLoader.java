@@ -18,17 +18,41 @@ public final class ToolClassLoader extends URLClassLoader {
 
     private static final Set<Path> TOOL_JARS = ConcurrentHashMap.newKeySet();
 
+    private final String tool;
+
     /**
+     * A loader for the tool jar, not tied to a tool class (as when the jar is only scanned).
+     *
      * @param jar    the tool jar
      * @param parent the server's class loader, from which the tool resolves the annotations and JDK classes
      */
     public ToolClassLoader(URL jar, ClassLoader parent) {
+        this(jar, null, parent);
+    }
+
+    /**
+     * @param jar       the tool jar
+     * @param toolClass the binary name of the tool class this loader is for; everything it loads belongs to that tool
+     * @param parent    the server's class loader, from which the tool resolves the annotations and JDK classes
+     */
+    public ToolClassLoader(URL jar, String toolClass, ClassLoader parent) {
         super(new URL[] {jar}, parent);
+        this.tool = toolClass == null ? null : fileName(jar) + "!" + toolClass;
         try {
             TOOL_JARS.add(Path.of(jar.toURI()).toAbsolutePath().normalize());
         } catch (URISyntaxException | RuntimeException e) {
             // not a file: the jar is then not among the files a tool may cause to be read
         }
+    }
+
+    /** The tool this loader is for, as {@code <jar file name>!<class binary name>}; null for a loader made for a jar only. */
+    public String tool() {
+        return tool;
+    }
+
+    private static String fileName(URL jar) {
+        String path = jar.getPath();
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     /** Is the file a tool jar that a loader of this type was made for? Its classes are read from it. */
