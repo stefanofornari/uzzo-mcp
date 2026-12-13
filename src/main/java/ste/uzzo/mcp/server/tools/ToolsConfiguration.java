@@ -7,6 +7,7 @@ import ste.uzzo.mcp.server.approval.AgentApprover;
 import ste.uzzo.mcp.server.sandbox.GrantStore;
 import ste.uzzo.mcp.server.sandbox.ActiveGrants;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
+import ste.uzzo.mcp.server.sandbox.ToolGrants;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,12 +24,26 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class ToolsConfiguration {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolsConfiguration.class);
+
     @Bean
     ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
-            SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv) {
+            SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv, ToolGrants toolGrants) {
         ActiveGrants.protect(Path.of(""), Path.of(toolsDirectory)); // the server's folders, out of every tool's reach (sandbox/US-000038)
-        List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv).load();
+        ToolJarLoader loader = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv);
+        List<ToolCallback> tools = loader.load();
+        toolGrants.tools().stream().filter(tool -> !loader.toolClasses().contains(tool)).sorted()
+            .forEach(tool -> LOG.warn("The tool grants file has an entry for {}, which no jar of {} holds", tool, toolsDirectory));
         return () -> tools.toArray(new ToolCallback[0]);
+    }
+
+    /**
+     * What the administrator approved for each tool, read once now, before any tool code runs
+     * (sandbox/US-000039); an invalid file stops the server.
+     */
+    @Bean
+    ToolGrants toolGrants(@Value("${uzzo.tools.grants-file:config/tool-grants.json}") String file) {
+        return ToolGrants.load(Path.of(file));
     }
 
     /** What the tools can read as configuration; created now, with no tool on the stack (tools/US-000028). */

@@ -37,6 +37,16 @@ class ToolJarLoaderTest {
     }
 
     @Test
+    void the_tool_classes_found_are_named_by_jar_and_class() throws IOException {
+        TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
+        ToolJarLoader loader = new ToolJarLoader(tools);
+
+        loader.load();
+
+        then(loader.toolClasses()).containsExactly("echo.jar!EchoTool");
+    }
+
+    @Test
     void tool_class_comes_from_the_tool_jar_not_from_the_server_classpath() throws Exception {
         Path jar = TestToolJars.create(tools, "echo.jar", "EchoTool", TestToolJars.ECHO_SOURCE);
 

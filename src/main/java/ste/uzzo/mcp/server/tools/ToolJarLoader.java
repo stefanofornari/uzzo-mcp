@@ -39,6 +39,7 @@ public final class ToolJarLoader implements Safe {
     private final SessionRegistry sessions;
     private final AgentRegistration agents;
     private final SessionTools sessionTools;
+    private final Set<String> toolClasses = new HashSet<>();
 
     public ToolJarLoader(Path directory) {
         this(directory, null);
@@ -69,6 +70,11 @@ public final class ToolJarLoader implements Safe {
         this.sessionTools = new SessionTools(dotEnv, agents, sessions);
         safe(sessions, registry -> registry.onEnd(sessionTools::discard));
         safe(agents, registration -> registration.onRegistered(sessionTools::discard));
+    }
+
+    /** The tool classes found by {@link #load()}, each as {@code <jar file name>!<class binary name>}. */
+    public Set<String> toolClasses() {
+        return Set.copyOf(toolClasses);
     }
 
     /** Scans the tools directory once and returns the tools found. */
@@ -157,6 +163,7 @@ public final class ToolJarLoader implements Safe {
                     shapeChecked = true;
                 }
                 names.add(name);
+                toolClasses.add(jar.getFileName() + "!" + className);
                 ToolSpec spec = new ToolSpec(jar, className, method.getName(), name, descriptionOf(tool, name), parameters);
                 tools.add(new JarToolCallback(spec, sessionTools, sessions, agents));
                 LOG.info("Registered tool {} from {}", name, jar.getFileName());
