@@ -81,6 +81,7 @@ public final class SandboxSecurityManager extends SecurityManager {
         CallContext.current();
         ActiveGrants.get();
         ProtectedPaths.preload();
+        ToolGrants.preload();
         FileGrant.parse(null);
         InternetGrant.parse(null);
         InternetGrant.forPort(0);
@@ -137,6 +138,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      *   <li>the files and directories that a grant of the session covers (sandbox/US-000024);</li>
      *   <li>the connections, name lookups and requests that an internet grant of the session covers
      *       (sandbox/US-000025);</li>
+     *   <li>reading, and writing system properties, and reading environment variables, that the grants file
+     *       lists for every tool on the stack (sandbox/US-000040);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -144,6 +147,9 @@ public final class SandboxSecurityManager extends SecurityManager {
      * ({@link JdkWarmup}), so what it initialises on first use is not asked from a tool.
      */
     private boolean alwaysAllowed(Permission permission) {
+        if (grantedByTheGrantsFile(permission)) {
+            return true;
+        }
         if (permission instanceof FilePermission file) {
             return readsClassPathFile(file) || grantedToTheAgent(file) || readsResolverServiceFile(file);
         }
@@ -166,6 +172,46 @@ public final class SandboxSecurityManager extends SecurityManager {
             return !askedByTool(REFLECTION_APIS);
         }
         return false;
+    }
+
+    private static final String ENVIRONMENT_PREFIX = "getenv.";
+
+    /**
+     * Is it the read of one environment variable or the read or write of one system property that the grants
+     * file lists for the tool (sandbox/US-000040)? The tool is the one of the class loader of tool code on
+     * the stack, so it needs no session or call context and also works in static initializers and threads
+     * of the tool; if several tools are on the stack, each must be granted. {@code getenv()} and
+     * {@code getProperties()} ask for a name with a wildcard, which no entry can list, so they stay denied.
+     */
+    private boolean grantedByTheGrantsFile(Permission permission) {
+        ToolGrants grants = ActiveGrants.toolGrants();
+        if (grants == null) {
+            return false;
+        }
+        String resource;
+        String name;
+        boolean write = false;
+        if (permission instanceof PropertyPermission) {
+            resource = "sysprops";
+            name = permission.getName();
+            write = permission.getActions().contains("write");
+        } else if (permission instanceof RuntimePermission && permission.getName().startsWith(ENVIRONMENT_PREFIX)) {
+            resource = "varenv";
+            name = permission.getName().substring(ENVIRONMENT_PREFIX.length());
+        } else {
+            return false;
+        }
+        boolean toolFound = false;
+        for (Class<?> type : getClassContext()) {
+            if (TOOL_CODE.get(type)) {
+                String tool = ((ToolClassLoader) type.getClassLoader()).tool();
+                if (tool == null || !(write ? grants.mayWrite(tool, resource, name) : grants.mayRead(tool, resource, name))) {
+                    return false;
+                }
+                toolFound = true;
+            }
+        }
+        return toolFound;
     }
 
     /** The steps of {@code java.util.logging} that ask for the control permission to set itself up. */

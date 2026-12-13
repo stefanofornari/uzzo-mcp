@@ -56,9 +56,23 @@ public final class ToolGrants {
         if (!Files.isRegularFile(file)) {
             return NONE;
         }
+        try {
+            return parse(file, Files.readString(file));
+        } catch (IOException e) {
+            throw new ToolGrantsException(file, e.toString(), e);
+        }
+    }
+
+    /** Loads and initialises what a check uses, before the security manager is installed. */
+    static void preload() {
+        parse(Path.of("tool-grants.json"), "{\"a.jar!B\": {\"varenv\": {\"r\": [\"X\"]}, \"sysprops\": {\"rw\": [\"y\"]}}}")
+            .mayWrite("a.jar!B", "sysprops", "y");
+    }
+
+    private static ToolGrants parse(Path file, String content) {
         JsonNode root;
         try {
-            root = MAPPER.readTree(Files.readString(file));
+            root = MAPPER.readTree(content);
         } catch (JsonParseException e) {
             throw new ToolGrantsException(file, e.getOriginalMessage() + " at line "
                 + e.getLocation().getLineNr() + ", column " + e.getLocation().getColumnNr(), e);

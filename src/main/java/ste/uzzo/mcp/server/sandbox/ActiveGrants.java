@@ -11,6 +11,7 @@ public final class ActiveGrants {
 
     private static volatile GrantStore store;
     private static volatile ToolAccessApprover approver;
+    private static volatile ToolGrants toolGrants;
 
     private ActiveGrants() {
     }
@@ -34,7 +35,13 @@ public final class ActiveGrants {
         ProtectedPaths.use(installation, tools);
     }
 
+    /** What the administrator approved for each tool (sandbox/US-000040); until published, nothing. */
+    public static void useToolGrants(ToolGrants grants) {
+        toolGrants = grants;
+    }
+
     public static void clear() {
+        toolGrants = null;
         store = null;
         approver = null;
         ProtectedPaths.clear();
@@ -42,6 +49,10 @@ public final class ActiveGrants {
 
     static ToolAccessApprover approver() {
         return approver;
+    }
+
+    static ToolGrants toolGrants() {
+        return toolGrants;
     }
 
     static GrantStore get() {

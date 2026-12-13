@@ -43,7 +43,9 @@ class ToolsConfiguration {
      */
     @Bean
     ToolGrants toolGrants(@Value("${uzzo.tools.grants-file:config/tool-grants.json}") String file) {
-        return ToolGrants.load(Path.of(file));
+        ToolGrants grants = ToolGrants.load(Path.of(file));
+        ActiveGrants.useToolGrants(grants); // the SecurityManager, installed before Spring, finds them here
+        return grants;
     }
 
     /** What the tools can read as configuration; created now, with no tool on the stack (tools/US-000028). */

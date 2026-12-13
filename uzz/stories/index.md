@@ -55,7 +55,7 @@
 | sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | DONE |
 | sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | DONE |
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | DONE |
-| sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | TODO |
+| sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | DONE |
 
 ## discovery
 
