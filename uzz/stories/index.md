@@ -37,6 +37,7 @@
 | tools/US-000029 | Give Every Session Its Own Instance of Each Tool, Created with the Base Directory | DONE |
 | tools/US-000035 | Give Tools Parameters Filled from the Call Arguments | DONE |
 | tools/US-000036 | Give Every Session a Temporary Directory Its Tools May Use | DONE |
+| tools/US-000037 | Give Every Tool Class Its Own Class Loader | TODO |
 
 ## sandbox
 
@@ -52,6 +53,9 @@
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
 | sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | DONE |
+| sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | TODO |
+| sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | TODO |
+| sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | TODO |
 
 ## discovery
 

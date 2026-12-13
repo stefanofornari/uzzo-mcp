@@ -10,7 +10,7 @@ This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-
 - Keep components small and focused.
 - Favour composition over duplication.
 - Write code that is easy to test.
-- Respect the sandbox: tool code must not open network connections, execute external processes, exit the JVM, or change system properties, and may touch the filesystem only inside the configured allowed roots.
+- Respect the sandbox: tool code must not open network connections, execute external processes, exit the JVM, read or change system properties and environment variables that the grants file does not list for it, and may touch the filesystem only inside the configured allowed roots.
 
 ## Java Conventions
 
