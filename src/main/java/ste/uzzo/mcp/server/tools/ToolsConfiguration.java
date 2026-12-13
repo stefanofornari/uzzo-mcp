@@ -5,6 +5,7 @@ import java.util.List;
 
 import ste.uzzo.mcp.server.approval.AgentApprover;
 import ste.uzzo.mcp.server.sandbox.GrantStore;
+import ste.uzzo.mcp.server.sandbox.ActiveGrants;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
@@ -25,6 +26,7 @@ class ToolsConfiguration {
     @Bean
     ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
             SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv) {
+        ActiveGrants.protect(Path.of(""), Path.of(toolsDirectory)); // the server's folders, out of every tool's reach (sandbox/US-000038)
         List<ToolCallback> tools = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv).load();
         return () -> tools.toArray(new ToolCallback[0]);
     }

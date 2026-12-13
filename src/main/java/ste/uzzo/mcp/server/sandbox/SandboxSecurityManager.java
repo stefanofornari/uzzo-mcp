@@ -80,6 +80,7 @@ public final class SandboxSecurityManager extends SecurityManager {
     private static void preload() {
         CallContext.current();
         ActiveGrants.get();
+        ProtectedPaths.preload();
         FileGrant.parse(null);
         InternetGrant.parse(null);
         InternetGrant.forPort(0);
@@ -231,7 +232,8 @@ public final class SandboxSecurityManager extends SecurityManager {
                 case "write", "delete" -> FileGrant.Access.WRITE;
                 default -> null; // execute
             };
-            if (access == null || !(grants.isSessionTemporaryPath(call, target.get())
+            if (access == null || ProtectedPaths.denies(target.get(), access)
+                    || !(grants.isSessionTemporaryPath(call, target.get())
                     || covered(grants, call, grant -> FileGrant.parse(grant.resource())
                         .map(g -> g.allows(target.get(), access)).orElse(false)))) {
                 return false;

@@ -24,9 +24,20 @@ public final class ActiveGrants {
         approver = toolAccessApprover;
     }
 
+    /**
+     * The folders no grant opens to a tool (sandbox/US-000038).
+     *
+     * @param installation the working directory of the server at startup
+     * @param tools        the tools directory, wherever it is
+     */
+    public static void protect(java.nio.file.Path installation, java.nio.file.Path tools) {
+        ProtectedPaths.use(installation, tools);
+    }
+
     public static void clear() {
         store = null;
         approver = null;
+        ProtectedPaths.clear();
     }
 
     static ToolAccessApprover approver() {

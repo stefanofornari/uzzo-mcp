@@ -53,7 +53,7 @@
 | sandbox/US-000024 | Grant Tools Access to Directories | DONE |
 | sandbox/US-000025 | Grant Tools Access to the Internet over http and https | DONE |
 | sandbox/US-000034 | Ask the Person Each Time a Tool Uses an "Ask Every Time" Grant | DONE |
-| sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | TODO |
+| sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | DONE |
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | TODO |
 | sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | TODO |
 
