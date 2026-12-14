@@ -30,6 +30,8 @@
         <picocli.version>4.7.6</picocli.version>
         <!-- mDNS/DNS-SD advertisement of the server (transport/US-000011) -->
         <jmdns.version>3.6.2</jmdns.version>
+        <!-- the tools delivered in the distribution (server/US-000041) -->
+        <uzzo-llm.version>0.0.1-SNAPSHOT</uzzo-llm.version>
     </properties>
 
     <dependencyManagement>
@@ -95,16 +97,6 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- uzzo-llm shaded JAR for tools: provided so it's not in the server jar;
-             the shaded JAR (classifier "all") is included in the distribution via bin.xml assembly -->
-        <dependency>
-            <groupId>com.github.stefanofornari</groupId>
-            <artifactId>uzzo-llm</artifactId>
-            <version>0.0.1-SNAPSHOT</version>
-            <classifier>all</classifier>
-            <scope>provided</scope>
-        </dependency>
-
         <!-- announces the server on the local network -->
         <dependency>
             <groupId>org.jmdns</groupId>
@@ -163,15 +155,37 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>ste.uzzo.mcp.server.UzzoMcpApplication</mainClass>
-                    <!-- repackage includes provided dependencies: tool classes in the server jar
-                         would be loaded by the server's class loader and run unsandboxed -->
-                    <excludes>
-                        <exclude>
-                            <groupId>com.github.stefanofornari</groupId>
-                            <artifactId>uzzo-llm</artifactId>
-                        </exclude>
-                    </excludes>
                 </configuration>
+            </plugin>
+
+            <!--
+                The uzzo-llm tools are delivered, not used: copied as a file, not declared as a
+                dependency, so that neither their classes nor their libraries end up in the server jar
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>fetch-tools</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.github.stefanofornari</groupId>
+                                    <artifactId>uzzo-llm</artifactId>
+                                    <version>${uzzo-llm.version}</version>
+                                    <classifier>all</classifier>
+                                    <destFileName>uzzo-llm-tools.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.directory}/tools</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <!--

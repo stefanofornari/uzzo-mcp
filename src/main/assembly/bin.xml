@@ -17,6 +17,12 @@
             <destName>demo-tools.jar</destName>
             <fileMode>0644</fileMode>
         </file>
+        <!-- the uzzo-llm tools with their libraries, copied by the dependency plugin -->
+        <file>
+            <source>target/tools/uzzo-llm-tools.jar</source>
+            <outputDirectory>tools</outputDirectory>
+            <fileMode>0644</fileMode>
+        </file>
         <!-- the client library jar, built by the client assembly -->
         <file>
             <source>target/uzzo-mcp-client-${project.version}.jar</source>
@@ -25,19 +31,6 @@
             <fileMode>0644</fileMode>
         </file>
     </files>
-
-    <dependencySets>
-        <!-- uzzo-llm shaded JAR (classifier "all") for tools -->
-        <dependencySet>
-            <includes>
-                <include>com.github.stefanofornari:uzzo-llm</include>
-            </includes>
-            <scope>provided</scope>
-            <outputDirectory>tools</outputDirectory>
-            <outputFileNameMapping>uzzo-llm-tools.jar</outputFileNameMapping>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
-        </dependencySet>
-    </dependencySets>
 
     <fileSets>
         <!-- launcher scripts: not filtered, so shell ${...} expressions stay untouched -->
