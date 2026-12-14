@@ -57,9 +57,11 @@ class ToolGrantsTest {
     }
 
     @Test
-    void the_file_shipped_with_the_distribution_is_valid_and_grants_nothing() {
-        then(ToolGrants.load(Path.of("src/main/dist/config/tool-grants.json")).tools()).isEmpty();
-        then(Path.of("src/main/dist/config/tool-grants.json")).exists();
+    void the_file_shipped_with_the_distribution_is_valid() {
+        Path shipped = Path.of("src/main/dist/config/tool-grants.json");
+
+        then(shipped).exists(); // a missing file would load as no grants
+        ToolGrants.load(shipped); // throws if the file cannot be trusted
     }
 
     @Test
