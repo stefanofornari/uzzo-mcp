@@ -95,6 +95,16 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- uzzo-llm shaded JAR for tools: provided so it's not in the server jar;
+             the shaded JAR (classifier "all") is included in the distribution via bin.xml assembly -->
+        <dependency>
+            <groupId>com.github.stefanofornari</groupId>
+            <artifactId>uzzo-llm</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+            <classifier>all</classifier>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- announces the server on the local network -->
         <dependency>
             <groupId>org.jmdns</groupId>

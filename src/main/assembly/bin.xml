@@ -26,6 +26,19 @@
         </file>
     </files>
 
+    <dependencySets>
+        <!-- uzzo-llm shaded JAR (classifier "all") for tools -->
+        <dependencySet>
+            <includes>
+                <include>com.github.stefanofornari:uzzo-llm</include>
+            </includes>
+            <scope>provided</scope>
+            <outputDirectory>tools</outputDirectory>
+            <outputFileNameMapping>uzzo-llm-tools.jar</outputFileNameMapping>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+        </dependencySet>
+    </dependencySets>
+
     <fileSets>
         <!-- launcher scripts: not filtered, so shell ${...} expressions stay untouched -->
         <fileSet>

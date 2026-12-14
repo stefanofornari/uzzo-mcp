@@ -12,4 +12,42 @@
 //     "sysprops": { "r": ["user.home"], "rw": ["report.locale"] }
 //   }
 // }
-{}
+//
+// uzzo-llm tools (server/US-000044, server/US-000045)
+{
+  "uzzo-llm-tools.jar!ste.llm.tools.ShellTools": {
+    "sysprops": { "r": ["line.separator", "os.name", "user.home"] }
+  },
+  "uzzo-llm-tools.jar!ste.llm.tools.GitTools": {
+    "varenv": {
+      "r": [
+        "GIT_TRACE_PERFORMANCE",
+        "GIT_CONFIG_NOSYSTEM",
+        "XDG_CONFIG_HOME",
+        "PATH",
+        "HOME",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "HOMESHARE",
+        "GIT_HTTP_USER_AGENT"
+      ]
+    },
+    "sysprops": {
+      "r": [
+        "user.home",
+        "os.name",
+        "java.vendor",
+        "java.version",
+        "native.encoding",
+        "REVWALK_USE_PRIORITY_QUEUE",
+        "org.eclipse.jgit.util.sha1.implementation",
+        "org.eclipse.jgit.util.sha1.detectCollision",
+        "jgit.fs.debug",
+        "java.library.path",
+        "jgit.usecygpath",
+        "http.maxRedirects",
+        "https.protocols"
+      ]
+    }
+  }
+}

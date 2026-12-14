@@ -150,7 +150,7 @@ public final class ToolJarLoader implements Safe {
                 try {
                     parameters = ToolParameters.describe(method);
                 } catch (IllegalArgumentException e) {
-                    LOG.warn("Skipping tool {} in {}: {}", name, jar.getFileName(), e.getMessage());
+                    LOG.debug("Skipping tool {} in {}: {}", name, jar.getFileName(), e.getMessage());
                     continue;
                 }
                 if (names.contains(name)) {
@@ -172,7 +172,7 @@ public final class ToolJarLoader implements Safe {
             if (e instanceof VirtualMachineError) {
                 throw (VirtualMachineError) e;
             }
-            LOG.warn("Skipping class {} of {}: {}", className, jar.getFileName(), e.toString());
+            LOG.debug("Skipping class {} of {}: {}", className, jar.getFileName(), e.toString());
         }
     }
 
