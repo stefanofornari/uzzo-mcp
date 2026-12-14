@@ -1,9 +1,12 @@
 package ste.uzzo.mcp.server.tools;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +58,24 @@ class ToolJarLoaderTest {
         Class<?> type = ((JarToolCallback) loaded.get(0)).toolClass();
         then(Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath())
             .isEqualTo(jar.toRealPath());
+    }
+
+    @Test
+    void a_tool_class_also_on_the_server_classpath_is_not_registered(CapturedOutput output) throws IOException {
+        // it would be loaded by the server's class loader and so run unsandboxed
+        String entry = "ste/uzzo/mcp/demo/GetPublicAddress.class";
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(tools.resolve("shadowed.jar")));
+                InputStream in = getClass().getClassLoader().getResourceAsStream(entry)) {
+            jar.putNextEntry(new JarEntry(entry));
+            in.transferTo(jar);
+        }
+        ToolJarLoader loader = new ToolJarLoader(tools);
+
+        List<ToolCallback> loaded = loader.load();
+
+        then(loaded).isEmpty();
+        then(loader.toolClasses()).isEmpty();
+        then(output.getAll()).contains("would not be sandboxed");
     }
 
     @Test

@@ -1,10 +1,14 @@
 package ste.uzzo.mcp.server.tools;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import ste.uzzo.mcp.server.approval.Decision;
 import ste.uzzo.mcp.server.approval.Decisions;
@@ -18,6 +22,7 @@ import static org.assertj.core.api.BDDAssertions.then;
 import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 
 /** Registering an agent and asking for its grants (tools/US-000026). */
+@ExtendWith(OutputCaptureExtension.class)
 class AgentRegistrationTest {
 
     private static final String ID = "7a84b3ea-eddb-11f1-ae82-976b6c1f3868";
@@ -55,6 +60,18 @@ class AgentRegistrationTest {
         then(has("S1", "https:r:/")).isTrue();
         then(registration.agent("S1").orElseThrow().name()).isEqualTo("UzzoCoder");
         then(asked.get(0).grants()).isEqualTo(GRANTS);
+    }
+
+    @Test
+    void the_grants_and_their_decisions_are_logged(CapturedOutput output) {
+        answers = request -> new Decisions(List.of(Decision.granted(Lifetime.SESSION), Decision.denied()));
+
+        register("S1", GRANTS);
+
+        then(output.getAll())
+            .contains("registered in session S1 with base directory " + Path.of(BASE))
+            .contains("grant fs:rw:" + BASE + " accepted, lifetime SESSION")
+            .contains("grant https:r:/ refused");
     }
 
     @Test

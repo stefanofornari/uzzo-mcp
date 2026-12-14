@@ -159,6 +159,12 @@ public final class ToolJarLoader implements Safe {
                 }
 
                 if (!shapeChecked) {
+                    // the class loader asks its parent first: such a class would not be tool code
+                    if (type.getClassLoader() != loader) {
+                        LOG.error("Skipping {} of {}: it is on the server classpath, so it would not be sandboxed",
+                            className, jar.getFileName());
+                        return;
+                    }
                     ToolConstructors.choose(type); // a class the server cannot create is not registered
                     shapeChecked = true;
                 }

@@ -163,6 +163,14 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>ste.uzzo.mcp.server.UzzoMcpApplication</mainClass>
+                    <!-- repackage includes provided dependencies: tool classes in the server jar
+                         would be loaded by the server's class loader and run unsandboxed -->
+                    <excludes>
+                        <exclude>
+                            <groupId>com.github.stefanofornari</groupId>
+                            <artifactId>uzzo-llm</artifactId>
+                        </exclude>
+                    </excludes>
                 </configuration>
             </plugin>
 

@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import ste.uzzo.mcp.server.approval.AgentApprover;
 import ste.uzzo.mcp.server.approval.Decision;
 import ste.uzzo.mcp.server.approval.Decisions;
@@ -36,6 +39,8 @@ public final class AgentRegistration {
 
     public record Result(String agentId, List<GrantResult> grants) {
     }
+
+    private static final Logger LOG = LoggerFactory.getLogger(AgentRegistration.class);
 
     private final AgentApprover approver;
     private final GrantStore grants;
@@ -95,8 +100,22 @@ public final class AgentRegistration {
                     results.add(new GrantResult(grant, false, null, null));
                 }
             }
+            log(sessionId, agents.get(sessionId), results);
             listeners.forEach(listener -> listener.accept(sessionId));
             return new Result(agentId, results);
+        }
+    }
+
+    private static void log(String sessionId, Agent agent, List<GrantResult> results) {
+        LOG.info("Agent '{}' ({}) registered in session {} with base directory {}; {} grant(s) requested",
+            agent.name(), agent.id(), sessionId, agent.baseDirectory(), results.size());
+        for (GrantResult result : results) {
+            if (result.accepted()) {
+                LOG.info("Session {}: grant {} accepted, lifetime {}{}", sessionId, result.grant(), result.lifetime(),
+                    result.expiresAt() == null ? "" : ", expires at " + result.expiresAt());
+            } else {
+                LOG.info("Session {}: grant {} refused", sessionId, result.grant());
+            }
         }
     }
 
