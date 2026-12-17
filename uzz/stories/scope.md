@@ -31,6 +31,22 @@ Threads: the SecurityManager does not stop a tool from starting threads of its o
 
 What this does not isolate: state shared through the JDK or the server (for example the common fork-join pool or other JDK-wide statics) stays shared. Which server classes a tool can see through the parent class loader is an open point (class visibility whitelist).
 
+### JVM exit hooks for tools (decision taken, to be scoped in uzzo-llm)
+Problem: the `GitTools` of uzzo-llm fail under the sandbox. `GitInit` is denied with `Denied ("java.lang.RuntimePermission" "shutdownHooks")`, because shutdown hooks are never granted to tool code (`sandbox/US-000021`, `DenyByDefaultTest`).
+
+Cause (read in the JGit source): `Runtime.addShutdownHook` is called in one place only, `CleanupService.register`, which is called from the constructor of the enum singleton `org.eclipse.jgit.internal.util.ShutdownHook`. It is first reached by the static initialiser of `FS.FileStoreAttributes`, which `GitInit` hits through `RepositoryCache.FileKey.isGitRepository(basepath, FS.DETECTED)`. The `SecurityException` is thrown inside an enum constructor, so it becomes an `ExceptionInInitializerError` and `ShutdownHook` and `FileStoreAttributes` stay broken for the life of the tool's class loader: every later Git tool of that session is likely to fail too, not only `GitInit`. The `JdkWarmup` approach (initialise before the manager is installed) does not help, because JGit is loaded by a `ToolClassLoader`, with tool code on the stack.
+
+What the listeners are for: cleanup when the JVM exits abnormally, nothing in normal operation. `LockFile` removes its `.lock` file (`index.lock`, ref locks) while it holds a lock; `FS.FileStoreAttributes` shuts down the executor that saves filesystem timestamp measurements; `GC` and `CloneCommand` (not used by uzzo-llm) clean up half-done work. If the hooks never run, the only visible effect is a stale `.lock` file when the server is killed in the middle of a Git write.
+
+Options considered:
+1. **Allow `shutdownHooks` always** (one line in `alwaysAllowed`, `DenyByDefaultTest` case flipped). Smallest change, but every tool can register hooks that run at JVM exit and keep its class loader alive; the sandbox cannot tell JGit's call from a tool's own, since a tool jar can define classes in any package.
+2. **Rewrite the call in the tool's bytecode**: `ToolClassLoader.defineClass` replaces `Runtime.addShutdownHook(Thread)` with a call to a server shim (`ToolRuntime.addShutdownHook(Runtime, Thread)`) that does nothing. `java.lang.Runtime` cannot be replaced (a non-bootstrap loader cannot define `java.*`, and `--patch-module java.base` would change the server too). It needs ASM (the project targets Java 21) and covers only direct calls, which is enough since reflection and method handles are already denied. Tools can then never register hooks, and the enum initialises normally.
+3. **A grant**, the same way environment variables are handled: a resource `jvm` with an operation `e` (next to `ro`, `rw` and `r`), declared by the tool with `@ToolResource` and listed in the tool grant file, so that a tool gets the permission only when it declares it and the grant is accepted.
+
+Decision: option 3. Options 1 and 2 stay as the fallback and as a comparison: 2 is the strictest (no tool can register a hook), 1 is the smallest. If the hook is granted, the sandbox allows `RuntimePermission shutdownHooks` only for a call whose session holds the `jvm:e` grant, like the other grants (`sandbox/US-000024`, `sandbox/US-000025`).
+
+Open points, to settle when scoping in uzzo-llm (resources domain) and then here: the meaning and spelling of the operation `e` (assumed: exit hooks) and of the target; what exactly the tool grant file is and where it lives (it is not in the repositories yet); how the declaration is written in uzzo-llm (a new `ResourceType`, for example `JVM`, next to `VARIABLES` and `PROPERTIES`); whether the grant is requested by the agent at registration (`jvm:e:...`) or taken from what the tool declares; and whether the `jvm` resource will later cover other JVM-wide operations (for example `Runtime.exit`, which stays never granted for now).
+
 ## In-Scope Capabilities
 * **Transport & MCP Protocol**:
   - [ ] Clean Maven + Spring Boot + Spring AI MCP server project setup (executable jar)
@@ -45,6 +61,7 @@ What this does not isolate: state shared through the JDK or the server (for exam
   - [ ] Server refuses to start when the `SecurityManager` cannot be installed, so it never runs unsandboxed
   - [ ] Code-source-based enforcement: pass-through for all server classes; the rules apply only to classes loaded from the tools directory while on the call stack
   - [ ] Deny-by-default for tool code: nothing is allowed unless explicitly granted; never granted are network connections/listeners, external process execution `exec`, JVM exit, reflection, class loader creation and access to other class loaders (`getClassLoader`, `setContextClassLoader`), native libraries (`loadLibrary.*`), Unix domain sockets, JMX management, logging control, shutdown hooks, standard stream redirection, thread control, and direct system property and environment variable access
+  - [ ] JVM exit hooks (`shutdownHooks`) for tools through a `jvm` resource with operation `e`, declared by the tool and listed in the tool grant file, instead of a blanket denial (see "JVM exit hooks for tools"; to be scoped in uzzo-llm first)
   - [ ] `DotEnv` for tools: the server extends the `lazyjava-core` `DefaultDotEnv` to configure and enforce the prefix `uzzo.tools` (property, `-Dlazyjava.dotenv` file, environment, `./.env`, `config/.env`); the interface and base class live in lazy-java and the server depends on a released `lazyjava-core`
   - [ ] Tool access to anything not always allowed requires an active grant: a directory with mode `RO` or `RW`, or internet hosts to connect to; no grant means denied, and the server still starts
   - [ ] Filesystem grants confine tools strictly to the granted directories, blocking path traversal and links resolving outside them
