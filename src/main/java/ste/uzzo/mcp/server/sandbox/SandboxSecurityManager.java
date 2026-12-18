@@ -140,6 +140,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      *       (sandbox/US-000025);</li>
      *   <li>reading, and writing system properties, and reading environment variables, that the grants file
      *       lists for every tool on the stack (sandbox/US-000040);</li>
+     *   <li>registering and removing shutdown hooks, when the grants file lists {@code shutdownHooks} for the
+     *       resource {@code jvm} of every tool on the stack (sandbox/US-000042);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -176,9 +178,13 @@ public final class SandboxSecurityManager extends SecurityManager {
 
     private static final String ENVIRONMENT_PREFIX = "getenv.";
 
+    /** The name of the permission checked by {@code Runtime.addShutdownHook} and {@code removeShutdownHook}. */
+    private static final String SHUTDOWN_HOOKS = "shutdownHooks";
+
     /**
-     * Is it the read of one environment variable or the read or write of one system property that the grants
-     * file lists for the tool (sandbox/US-000040)? The tool is the one of the class loader of tool code on
+     * Is it the read of one environment variable, the read or write of one system property, or the
+     * registration of a shutdown hook that the grants file lists for the tool (sandbox/US-000040,
+     * sandbox/US-000042)? The tool is the one of the class loader of tool code on
      * the stack, so it needs no session or call context and also works in static initializers and threads
      * of the tool; if several tools are on the stack, each must be granted. {@code getenv()} and
      * {@code getProperties()} ask for a name with a wildcard, which no entry can list, so they stay denied.
@@ -191,6 +197,7 @@ public final class SandboxSecurityManager extends SecurityManager {
         String resource;
         String name;
         boolean write = false;
+        boolean execute = false;
         if (permission instanceof PropertyPermission) {
             resource = "sysprops";
             name = permission.getName();
@@ -198,6 +205,10 @@ public final class SandboxSecurityManager extends SecurityManager {
         } else if (permission instanceof RuntimePermission && permission.getName().startsWith(ENVIRONMENT_PREFIX)) {
             resource = "varenv";
             name = permission.getName().substring(ENVIRONMENT_PREFIX.length());
+        } else if (permission instanceof RuntimePermission && SHUTDOWN_HOOKS.equals(permission.getName())) {
+            resource = ToolGrants.JVM;
+            name = SHUTDOWN_HOOKS;
+            execute = true;
         } else {
             return false;
         }
@@ -205,7 +216,8 @@ public final class SandboxSecurityManager extends SecurityManager {
         for (Class<?> type : getClassContext()) {
             if (TOOL_CODE.get(type)) {
                 String tool = ((ToolClassLoader) type.getClassLoader()).tool();
-                if (tool == null || !(write ? grants.mayWrite(tool, resource, name) : grants.mayRead(tool, resource, name))) {
+                if (tool == null || !(execute ? grants.mayExecute(tool, resource, name)
+                        : write ? grants.mayWrite(tool, resource, name) : grants.mayRead(tool, resource, name))) {
                     return false;
                 }
                 toolFound = true;

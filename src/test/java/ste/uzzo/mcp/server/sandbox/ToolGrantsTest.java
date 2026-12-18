@@ -57,6 +57,19 @@ class ToolGrantsTest {
     }
 
     @Test
+    void a_tool_may_execute_the_jvm_operation_listed_for_it() throws Exception {
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "jvm": { "e": ["shutdownHooks"] } } }
+            """));
+
+        then(grants.mayExecute(TOOL, "jvm", "shutdownHooks")).isTrue();
+        then(grants.mayExecute("my-tools.jar!com.example.Other", "jvm", "shutdownHooks")).isFalse();
+        then(grants.mayRead(TOOL, "jvm", "shutdownHooks")).isFalse();
+        then(grants.mayWrite(TOOL, "jvm", "shutdownHooks")).isFalse();
+        then(grants.mayExecute(TOOL, "sysprops", "shutdownHooks")).isFalse();
+    }
+
+    @Test
     void the_file_shipped_with_the_distribution_is_valid() {
         Path shipped = Path.of("src/main/dist/config/tool-grants.json");
 
@@ -83,7 +96,10 @@ class ToolGrantsTest {
         "a name listed twice | { \"a.jar!B\": { \"sysprops\": { \"r\": [\"x\", \"x\"] } } }",
         "a name in r and rw | { \"a.jar!B\": { \"sysprops\": { \"r\": [\"x\"], \"rw\": [\"x\"] } } }",
         "a name containing * | { \"a.jar!B\": { \"sysprops\": { \"r\": [\"user.*\"] } } }",
-        "a tool that is not <jar>!<class> | { \"a.jar\": {} }"
+        "a tool that is not <jar>!<class> | { \"a.jar\": {} }",
+        "the mode r for jvm | { \"a.jar!B\": { \"jvm\": { \"r\": [\"shutdownHooks\"] } } }",
+        "the mode e for sysprops | { \"a.jar!B\": { \"sysprops\": { \"e\": [\"user.home\"] } } }",
+        "an operation jvm does not know | { \"a.jar!B\": { \"jvm\": { \"e\": [\"exit\"] } } }"
     })
     void a_file_that_cannot_be_trusted_is_refused_naming_the_file_and_the_problem(String problem, String content) throws Exception {
         Path file = file(content);

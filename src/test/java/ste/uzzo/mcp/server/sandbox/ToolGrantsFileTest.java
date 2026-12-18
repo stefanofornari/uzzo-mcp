@@ -92,6 +92,48 @@ class ToolGrantsFileTest {
             .isEqualTo("it|null");
     }
 
+    @Test
+    void a_tool_registers_a_shutdown_hook_when_the_file_lists_it_for_the_tool() throws Exception {
+        grants("{ \"Hook.jar!Hook\": { \"jvm\": { \"e\": [\"shutdownHooks\"] } } }");
+
+        then(call(tool("Hook", "Thread hook = new Thread(() -> { }); Runtime.getRuntime().addShutdownHook(hook);"
+            + " boolean removed = Runtime.getRuntime().removeShutdownHook(hook); return \"added|\" + removed;")))
+            .isEqualTo("added|true");
+    }
+
+    @Test
+    void a_library_registers_a_shutdown_hook_in_a_static_initializer() throws Exception {
+        grants("{ \"lib.jar!Report\": { \"jvm\": { \"e\": [\"shutdownHooks\"] } } }");
+        Path jars = Files.createDirectories(work.resolve("lib"));
+        TestToolJars.create(jars, "lib.jar", Map.of(
+            "Library", "public class Library { static final Thread HOOK = new Thread(() -> { });"
+                + " static { Runtime.getRuntime().addShutdownHook(HOOK); Runtime.getRuntime().removeShutdownHook(HOOK); } }",
+            "Report", "import dev.langchain4j.agent.tool.Tool; public class Report { @Tool(name = \"Report\", value = \"t\") "
+                + "public String run() { return String.valueOf(Library.HOOK != null); } }"));
+
+        ToolCallback report = new ToolJarLoader(jars).load().get(0);
+
+        then(call(report)).isEqualTo("true");
+    }
+
+    @Test
+    void a_shutdown_hook_is_denied_to_a_tool_the_file_does_not_list_it_for() throws Exception {
+        grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"shutdownHooks\"] }, \"sysprops\": { \"r\": [\"user.home\"] } } }");
+        String guarded = "try { Runtime.getRuntime().addShutdownHook(new Thread(() -> { })); return \"added\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        then(call(tool("Hook", guarded))).startsWith("Denied").contains("shutdownHooks");
+    }
+
+    @Test
+    void a_shutdown_hook_is_denied_when_the_file_lists_other_resources_only() throws Exception {
+        grants("{ \"Hook.jar!Hook\": { \"varenv\": { \"r\": [\"PATH\"] } } }");
+        String guarded = "try { Runtime.getRuntime().addShutdownHook(new Thread(() -> { })); return \"added\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        then(call(tool("Hook", guarded))).startsWith("Denied").contains("shutdownHooks");
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
         "read the variable PATH | return System.getenv(\"PATH\"); | getenv.PATH",

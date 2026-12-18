@@ -1,15 +1,18 @@
 // What each tool may access beyond what the sandbox always allows.
 // Read once at startup; line and block comments are allowed; an invalid file stops the server.
 //
-// Format: <jar file name>!<tool class> -> resource type (varenv, sysprops) -> mode (r, rw) -> exact names.
+// Format: <jar file name>!<tool class> -> resource type (varenv, sysprops, jvm) -> mode (r, rw; e for jvm) -> exact names.
 // "rw" includes read, so list a name once per resource. Wildcards are not supported.
+// The resource jvm lists JVM-wide operations a tool may execute (mode e); the only one is shutdownHooks,
+// for libraries that register a hook to clean up when the JVM exits.
 //
 // Example:
 //
 // {
 //   "my-tools.jar!com.example.ReportTool": {
 //     "varenv":   { "r": ["REPORT_HOME"] },
-//     "sysprops": { "r": ["user.home"], "rw": ["report.locale"] }
+//     "sysprops": { "r": ["user.home"], "rw": ["report.locale"] },
+//     "jvm":      { "e": ["shutdownHooks"] }
 //   }
 // }
 //
@@ -48,6 +51,7 @@
         "http.maxRedirects",
         "https.protocols"
       ]
-    }
+    },
+    "jvm": { "e": ["shutdownHooks"] }
   }
 }
