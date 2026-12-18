@@ -19,7 +19,9 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 /**
  * What the administrator approved for each tool in {@code config/tool-grants.json}
  * (sandbox/US-000039): per tool ({@code <jar>!<class>}), per resource type, the names it may
- * read ({@code r}) or read and write ({@code rw}, which includes read).
+ * read ({@code r}) or read and write ({@code rw}, which includes read). The resource {@code jvm}
+ * lists the JVM-wide operations the tool may execute ({@code e}), such as {@code shutdownHooks}
+ * (sandbox/US-000042).
  * <p>
  * The file is JSON with line and block comments, read once at startup. Names are exact,
  * each listed once per resource. A file that cannot be trusted is refused with a
@@ -28,7 +30,13 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 public final class ToolGrants {
 
     /** The resource types the file may grant. */
-    public static final Set<String> RESOURCES = Set.of("varenv", "sysprops");
+    public static final Set<String> RESOURCES = Set.of("varenv", "sysprops", "jvm");
+
+    /** The resource whose names are operations, granted with the mode {@code e}. */
+    public static final String JVM = "jvm";
+
+    /** The operations the resource {@code jvm} may list. */
+    public static final Set<String> JVM_OPERATIONS = Set.of("shutdownHooks");
 
     /** No grants at all. */
     public static final ToolGrants NONE = new ToolGrants(Map.of());
@@ -38,7 +46,7 @@ public final class ToolGrants {
         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
         .build();
 
-    private record Names(Set<String> read, Set<String> write) {
+    private record Names(Set<String> read, Set<String> write, Set<String> execute) {
     }
 
     /** tool -> resource -> names */
@@ -65,8 +73,8 @@ public final class ToolGrants {
 
     /** Loads and initialises what a check uses, before the security manager is installed. */
     static void preload() {
-        parse(Path.of("tool-grants.json"), "{\"a.jar!B\": {\"varenv\": {\"r\": [\"X\"]}, \"sysprops\": {\"rw\": [\"y\"]}}}")
-            .mayWrite("a.jar!B", "sysprops", "y");
+        parse(Path.of("tool-grants.json"), "{\"a.jar!B\": {\"varenv\": {\"r\": [\"X\"]}, \"sysprops\": {\"rw\": [\"y\"]}, \"jvm\": {\"e\": [\"shutdownHooks\"]}}}")
+            .mayExecute("a.jar!B", "jvm", "shutdownHooks");
     }
 
     private static ToolGrants parse(Path file, String content) {
@@ -104,24 +112,29 @@ public final class ToolGrants {
             if (!RESOURCES.contains(resource.getKey())) {
                 throw new ToolGrantsException(file, "unknown resource type in " + where + ", expected one of " + new TreeSet<>(RESOURCES));
             }
-            resources.put(resource.getKey(), names(file, where, resource.getValue()));
+            resources.put(resource.getKey(), names(file, where, resource.getKey(), resource.getValue()));
         }
         return resources;
     }
 
-    private static Names names(Path file, String where, JsonNode node) {
+    private static Names names(Path file, String where, String resource, JsonNode node) {
+        boolean jvm = JVM.equals(resource);
+        String modes = jvm ? "e" : "r or rw";
         if (!node.isObject()) {
-            throw new ToolGrantsException(file, where + " must be an object keyed by mode, r or rw");
+            throw new ToolGrantsException(file, where + " must be an object keyed by mode, " + modes);
         }
         Set<String> listed = new HashSet<>();
         Set<String> read = new LinkedHashSet<>();
         Set<String> write = new LinkedHashSet<>();
+        Set<String> execute = new LinkedHashSet<>();
         for (Map.Entry<String, JsonNode> mode : node.properties()) {
-            Set<String> target = switch (mode.getKey()) {
-                case "r" -> read;
-                case "rw" -> write;
-                default -> throw new ToolGrantsException(file, "unknown mode '" + mode.getKey() + "' in " + where + ", expected r or rw");
-            };
+            String key = mode.getKey();
+            Set<String> target = jvm
+                ? ("e".equals(key) ? execute : null)
+                : ("r".equals(key) ? read : "rw".equals(key) ? write : null);
+            if (target == null) {
+                throw new ToolGrantsException(file, "unknown mode '" + key + "' in " + where + ", expected " + modes);
+            }
             if (!mode.getValue().isArray()) {
                 throw new ToolGrantsException(file, "the names of mode '" + mode.getKey() + "' in " + where + " must be a list");
             }
@@ -133,13 +146,16 @@ public final class ToolGrants {
                 if (value.contains("*")) {
                     throw new ToolGrantsException(file, "'" + value + "' in " + where + " contains *: names are exact, wildcards are not supported");
                 }
+                if (jvm && !JVM_OPERATIONS.contains(value)) {
+                    throw new ToolGrantsException(file, "unknown operation '" + value + "' in " + where + ", expected one of " + new TreeSet<>(JVM_OPERATIONS));
+                }
                 if (!listed.add(value)) {
                     throw new ToolGrantsException(file, "'" + value + "' is listed more than once in " + where);
                 }
                 target.add(value);
             }
         }
-        return new Names(Set.copyOf(read), Set.copyOf(write));
+        return new Names(Set.copyOf(read), Set.copyOf(write), Set.copyOf(execute));
     }
 
     /** May the tool read the name of the resource? {@code rw} includes read. */
@@ -152,6 +168,12 @@ public final class ToolGrants {
     public boolean mayWrite(String tool, String resource, String name) {
         Names names = names(tool, resource);
         return names != null && names.write().contains(name);
+    }
+
+    /** May the tool execute the operation of the resource {@code jvm}? */
+    public boolean mayExecute(String tool, String resource, String name) {
+        Names names = names(tool, resource);
+        return names != null && names.execute().contains(name);
     }
 
     /** The tools the file has an entry for. */

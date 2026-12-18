@@ -57,6 +57,7 @@
 | sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | DONE |
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | DONE |
 | sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | DONE |
+| sandbox/US-000042 | Let Tools Register Shutdown Hooks When the Grants File Lists Them | TODO |
 
 ## discovery
 
