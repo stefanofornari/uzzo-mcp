@@ -24,10 +24,16 @@
   "uzzo-llm-tools.jar!ste.llm.tools.GitTools": {
     "varenv": {
       "r": [
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CEILING_DIRECTORIES",
+        "GIT_COMMON_DIR",
         "GIT_CONFIG_NOSYSTEM",
         "GIT_DIR",
         "GIT_HTTP_USER_AGENT",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
         "GIT_TRACE_PERFORMANCE",
+        "GIT_WORK_TREE",
         "HOME",
         "HOMEDRIVE",
         "HOMEPATH",
