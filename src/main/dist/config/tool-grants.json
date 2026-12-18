@@ -24,32 +24,33 @@
   "uzzo-llm-tools.jar!ste.llm.tools.GitTools": {
     "varenv": {
       "r": [
-        "GIT_TRACE_PERFORMANCE",
         "GIT_CONFIG_NOSYSTEM",
-        "XDG_CONFIG_HOME",
-        "PATH",
+        "GIT_DIR",
+        "GIT_HTTP_USER_AGENT",
+        "GIT_TRACE_PERFORMANCE",
         "HOME",
         "HOMEDRIVE",
         "HOMEPATH",
         "HOMESHARE",
-        "GIT_HTTP_USER_AGENT"
+        "PATH",
+        "XDG_CONFIG_HOME"
       ]
     },
     "sysprops": {
       "r": [
-        "user.home",
-        "os.name",
+        "http.maxRedirects",
+        "https.protocols",
+        "java.library.path",
         "java.vendor",
         "java.version",
-        "native.encoding",
-        "REVWALK_USE_PRIORITY_QUEUE",
-        "org.eclipse.jgit.util.sha1.implementation",
-        "org.eclipse.jgit.util.sha1.detectCollision",
         "jgit.fs.debug",
-        "java.library.path",
         "jgit.usecygpath",
-        "http.maxRedirects",
-        "https.protocols"
+        "native.encoding",
+        "org.eclipse.jgit.util.sha1.detectCollision",
+        "org.eclipse.jgit.util.sha1.implementation",
+        "os.name",
+        "REVWALK_USE_PRIORITY_QUEUE",
+        "user.home"
       ]
     },
     "jvm": { "e": ["shutdownHooks"] }
