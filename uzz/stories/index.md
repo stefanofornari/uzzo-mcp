@@ -58,6 +58,7 @@
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | DONE |
 | sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | DONE |
 | sandbox/US-000042 | Let Tools Register Shutdown Hooks When the Grants File Lists Them | TODO |
+| sandbox/US-000043 | Let Tools Access the Files and Directories the Grants File Lists | TODO |
 
 ## discovery
 

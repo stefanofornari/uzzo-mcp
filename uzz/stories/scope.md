@@ -27,12 +27,13 @@ Some libraries read the environment or the system properties themselves and cann
   // <jar>!<class>
   "my-tools.jar!com.example.ReportTool": {
     "varenv":   { "r": ["REPORT_HOME", "PATH"] },
-    "sysprops": { "r": ["user.home"], "rw": ["report.locale"] }
+    "sysprops": { "r": ["user.home"], "rw": ["report.locale"] },
+    "fs":       { "r": ["~/.config/report/"], "rw": ["/var/reports/out/"] }
   }
 }
 ```
 
-Names are exact, each listed once per resource type; the modes are `r` and `rw` (which includes read). `varenv` takes the same modes, although the JVM never writes a variable. `getenv()`, `getProperties()` and `setProperties` stay denied. These grants are decided by the administrator only: agents do not request them, no dialog is shown and they have no lifetime. A written property changes for the whole JVM and stays changed. A missing file means no grants; an invalid one stops the server. The stories are `sandbox/US-000039` and `sandbox/US-000040`.
+Names are exact, each listed once per resource type; the modes are `r` and `rw` (which includes read). `varenv` takes the same modes, although the JVM never writes a variable. `getenv()`, `getProperties()` and `setProperties` stay denied. The resource `fs` lists files and directories: a name with a trailing `/` is a directory and covers everything under it, a name without it is exactly that file; `r` allows reading and listing, `rw` also creating, changing, deleting and renaming, and executing is never allowed. A name is an absolute path or starts with `~/`, which the server replaces at startup by the home directory (`user.home`) of the user running the server, so the grant is on an absolute path; relative paths, `~user` and `..` are refused. The check is on canonical paths, so `..` and links that lead outside do not match, the closed installation folder wins over the file, and the grants add to the directory grants of the agent (`sandbox/US-000043`). These grants are decided by the administrator only: agents do not request them, no dialog is shown and they have no lifetime. A written property changes for the whole JVM and stays changed. A missing file means no grants; an invalid one stops the server. The stories are `sandbox/US-000039`, `sandbox/US-000040` and `sandbox/US-000043`.
 
 ### Server installation folder
 The folder the server runs from (`bin/`, `config/`, `lib/`, `tools/`, `log/`, `.env`) is closed to tools for reading and writing, whatever has been granted, and its parent directories cannot be renamed or deleted by a tool. Only the reading of class and jar files that class loading needs stays allowed. A tools directory configured outside this folder is closed to writing, renaming and deleting too (`sandbox/US-000038`).
@@ -89,8 +90,9 @@ Settled in uzzo-llm: the operation is `e`, the resource is `jvm`, and the entry 
   - [ ] Tool access to anything not always allowed requires an active grant: a directory with mode `RO` or `RW`, or internet hosts to connect to; no grant means denied, and the server still starts
   - [ ] Filesystem grants confine tools strictly to the granted directories, blocking path traversal and links resolving outside them
   - [ ] The server's installation folder is closed to tools for reading and writing, whatever has been granted; a tools directory outside it cannot be changed by tools
-  - [ ] Grants file `config/tool-grants.json` (JSON with comments): per tool (`<jar>!<class>`), the `varenv` and `sysprops` names it may access, with mode `r` or `rw`; an invalid file stops the server
+  - [ ] Grants file `config/tool-grants.json` (JSON with comments): per tool (`<jar>!<class>`), the `varenv` and `sysprops` names and the `fs` files and directories it may access, with mode `r` or `rw`; an invalid file stops the server
   - [ ] Tool code reads and writes what the grants file lists for it; bulk access to variables and properties stays denied
+  - [ ] Files and directories in the grants file (`fs`, mode `r` or `rw`): a trailing `/` makes a name a directory, `~/` is replaced at startup by the home directory of the server's user and the grant is on the absolute path, canonical-path checks, the installation folder stays closed (sandbox/US-000043)
   - [ ] Registration without the model: HTTP endpoint with the same fields, validation and result as the tool, in an existing MCP session, and a method of the client library that uses it
   - [ ] Desktop dialog (Swing, FlatLaf look and feel) asking the person to decide each access requested by the agent; a grant becomes active only when granted; without a display, or when the dialog cannot be shown, the request is denied
   - [ ] Internet grants for `http` and `https` only, without restriction on hosts or URLs in v1
@@ -137,7 +139,7 @@ Settled in uzzo-llm: the operation is `e`, the resource is `jvm`, and the entry 
 * Grants that never expire, and any persistence of grants across restarts
 * Network access, external process execution (`exec`), or database access for tools in v1
 * Tools-specific exclusions (logging from tools, `uzzo-tools-unit`, reloading tool jars, and for the `Shell` tool: file mutation, redirection and other shell syntax, external processes): see `uzz/stories/tools/scope.md`
-* Per-client policies, and per-tool policies other than the grants file (which covers only `varenv` and `sysprops`)
+* Per-client policies, and per-tool policies other than the grants file (which covers only `varenv`, `sysprops`, `jvm` and `fs`)
 * Other resource types in the grants file, wildcards in names, and reloading the file while the server runs
 * Showing a tool a value different from the server's, or a private copy of a property (no Java agent)
 * Running on Java 24 or later: the `SecurityManager` is permanently disabled from JDK 24 (the project targets Java 21 LTS), so a replacement sandbox is a separate effort
@@ -186,4 +188,5 @@ Settled in uzzo-llm: the operation is `e`, the resource is `jvm`, and the entry 
 * grants-file
 * varenv
 * sysprops
+* fs
 * installation-folder
