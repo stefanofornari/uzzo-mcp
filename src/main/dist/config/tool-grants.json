@@ -1,8 +1,13 @@
 // What each tool may access beyond what the sandbox always allows.
 // Read once at startup; line and block comments are allowed; an invalid file stops the server.
 //
-// Format: <jar file name>!<tool class> -> resource type (varenv, sysprops, jvm) -> mode (r, rw; e for jvm) -> exact names.
+// Format: <jar file name>!<tool class> -> resource type (varenv, sysprops, fs, jvm) -> mode (r, rw; e for jvm) -> exact names.
 // "rw" includes read, so list a name once per resource. Wildcards are not supported.
+// The resource fs lists files and directories: a name with a trailing / is a directory and covers everything
+// under it, a name without it is exactly that file. r allows reading and listing, rw also creating, changing,
+// deleting and renaming; executing is never allowed. A name is an absolute path or starts with ~/, which is
+// replaced when the server starts by the home directory of the user running it. Relative paths, ~user and ..
+// are refused, and the server's installation folder stays closed whatever is listed here.
 // The resource jvm lists JVM-wide operations a tool may execute (mode e); the only one is shutdownHooks,
 // for libraries that register a hook to clean up when the JVM exits.
 //
@@ -12,6 +17,7 @@
 //   "my-tools.jar!com.example.ReportTool": {
 //     "varenv":   { "r": ["REPORT_HOME"] },
 //     "sysprops": { "r": ["user.home"], "rw": ["report.locale"] },
+//     "fs":       { "r": ["~/.config/report/", "~/.reportrc"], "rw": ["/var/reports/out/"] },
 //     "jvm":      { "e": ["shutdownHooks"] }
 //   }
 // }

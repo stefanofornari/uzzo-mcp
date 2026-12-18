@@ -17,6 +17,7 @@ import java.security.Permission;
 import java.security.SecurityPermission;
 import java.util.Optional;
 import java.util.PropertyPermission;
+import java.util.function.Predicate;
 import java.util.Set;
 import java.util.logging.LoggingPermission;
 
@@ -140,6 +141,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      *       (sandbox/US-000025);</li>
      *   <li>reading, and writing system properties, and reading environment variables, that the grants file
      *       lists for every tool on the stack (sandbox/US-000040);</li>
+     *   <li>the files and directories that the grants file lists for every tool on the stack, read-only or
+     *       read-write (sandbox/US-000043);</li>
      *   <li>registering and removing shutdown hooks, when the grants file lists {@code shutdownHooks} for the
      *       resource {@code jvm} of every tool on the stack (sandbox/US-000042);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
@@ -153,7 +156,8 @@ public final class SandboxSecurityManager extends SecurityManager {
             return true;
         }
         if (permission instanceof FilePermission file) {
-            return readsClassPathFile(file) || grantedToTheAgent(file) || readsResolverServiceFile(file);
+            return readsClassPathFile(file) || grantedToTheAgent(file) || grantedFileByTheGrantsFile(file)
+                || readsResolverServiceFile(file);
         }
         if (permission instanceof SocketPermission socket) {
             return connectsToTheInternet(socket);
@@ -212,18 +216,63 @@ public final class SandboxSecurityManager extends SecurityManager {
         } else {
             return false;
         }
+        boolean mayWrite = write;
+        boolean mayExecute = execute;
+        return everyToolOnTheStackIsGranted(tool -> mayExecute ? grants.mayExecute(tool, resource, name)
+                : mayWrite ? grants.mayWrite(tool, resource, name) : grants.mayRead(tool, resource, name));
+    }
+
+    /**
+     * Is there tool code on the stack, and does the grants file allow what is asked for every tool there?
+     * The tool is the one of the class loader of the tool code, so no session or call context is needed.
+     */
+    private boolean everyToolOnTheStackIsGranted(Predicate<String> granted) {
         boolean toolFound = false;
         for (Class<?> type : getClassContext()) {
             if (TOOL_CODE.get(type)) {
                 String tool = ((ToolClassLoader) type.getClassLoader()).tool();
-                if (tool == null || !(execute ? grants.mayExecute(tool, resource, name)
-                        : write ? grants.mayWrite(tool, resource, name) : grants.mayRead(tool, resource, name))) {
+                if (tool == null || !granted.test(tool)) {
                     return false;
                 }
                 toolFound = true;
             }
         }
         return toolFound;
+    }
+
+    /**
+     * Is the file access one that the grants file lists for every tool on the stack, as a file or as
+     * a directory that contains it (sandbox/US-000043)? The path is compared in its canonical form, as
+     * for the directory grants of an agent, so {@code ..} and links that lead outside do not match;
+     * the installation folder stays closed whatever the file says, and executing is never allowed.
+     */
+    private boolean grantedFileByTheGrantsFile(FilePermission permission) {
+        ToolGrants grants = ActiveGrants.toolGrants();
+        if (grants == null || !grants.listsPaths() || "<<ALL FILES>>".equals(permission.getName())) {
+            return false;
+        }
+        boolean write = false;
+        for (String action : permission.getActions().split(",")) {
+            switch (action) {
+                case "read", "readlink" -> { }
+                case "write", "delete" -> write = true;
+                default -> {
+                    return false; // execute
+                }
+            }
+        }
+        Path target;
+        try {
+            target = FileGrant.canonical(Path.of(permission.getName())).orElse(null);
+        } catch (RuntimeException e) { // an invalid path
+            return false;
+        }
+        if (target == null || ProtectedPaths.denies(target, write ? FileGrant.Access.WRITE : FileGrant.Access.READ)) {
+            return false;
+        }
+        Path granted = target;
+        boolean writes = write;
+        return everyToolOnTheStackIsGranted(tool -> grants.mayAccessPath(tool, granted, writes));
     }
 
     /** The steps of {@code java.util.logging} that ask for the control permission to set itself up. */

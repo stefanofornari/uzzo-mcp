@@ -70,6 +70,124 @@ class ToolGrantsTest {
     }
 
     @Test
+    void a_tool_may_access_the_files_and_directories_listed_for_it() throws Exception {
+        Path base = config.toRealPath();
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": {
+                "r":  ["%1$s/report.cfg", "%1$s/reports/"],
+                "rw": ["%1$s/out/"]
+            } } }
+            """.formatted(base)));
+
+        then(grants.mayAccessPath(TOOL, base.resolve("report.cfg"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("report.cfg"), true)).isFalse();
+        then(grants.mayAccessPath(TOOL, base.resolve("report.cfg.bak"), false)).isFalse();
+        then(grants.mayAccessPath(TOOL, base.resolve("reports"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("reports/2026/q4.txt"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("reports/2026/q4.txt"), true)).isFalse();
+        then(grants.mayAccessPath(TOOL, base.resolve("reports-old/q3.txt"), false)).isFalse();
+        then(grants.mayAccessPath(TOOL, base.resolve("out/result.txt"), false)).isTrue(); // rw includes read
+        then(grants.mayAccessPath(TOOL, base.resolve("out/result.txt"), true)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("other.txt"), false)).isFalse();
+    }
+
+    @Test
+    void a_name_without_a_trailing_slash_is_a_file_and_does_not_cover_what_is_under_it() throws Exception {
+        Path base = config.toRealPath();
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": { "r": ["%s/reports"] } } }
+            """.formatted(base)));
+
+        then(grants.mayAccessPath(TOOL, base.resolve("reports"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("reports/q4.txt"), false)).isFalse();
+    }
+
+    @Test
+    void the_fs_grants_are_for_that_tool_only() throws Exception {
+        Path base = config.toRealPath();
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": { "rw": ["%s/out/"] } } }
+            """.formatted(base)));
+
+        then(grants.mayAccessPath("my-tools.jar!com.example.Other", base.resolve("out/result.txt"), false)).isFalse();
+        then(grants.mayAccessPath("my-tools.jar!com.example.Other", base.resolve("out/result.txt"), true)).isFalse();
+    }
+
+    @Test
+    void a_leading_tilde_is_replaced_by_the_home_directory_when_the_file_is_read() throws Exception {
+        Path base = config.toRealPath();
+        Path home = base.resolve("home/ste");
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": {
+                "r":  ["~/.gitconfig", "~/.config/git/"],
+                "rw": ["~/"]
+            } } }
+            """), home);
+
+        then(grants.mayAccessPath(TOOL, home.resolve(".gitconfig"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, home.resolve(".config/git/config"), false)).isTrue();
+        then(grants.mayAccessPath(TOOL, home.resolve("notes.txt"), true)).isTrue();
+        then(grants.mayAccessPath(TOOL, base.resolve("home/other/notes.txt"), false)).isFalse();
+    }
+
+    @Test
+    void a_path_listed_twice_is_refused_also_when_one_is_written_with_the_tilde() throws Exception {
+        Path home = config.toRealPath().resolve("home/ste");
+        Path file = file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": { "r": ["~/data/", "%s/data/"] } } }
+            """.formatted(home));
+
+        thenThrownBy(() -> ToolGrants.load(file, home))
+            .isInstanceOf(ToolGrantsException.class)
+            .hasMessageContaining(file.getFileName().toString())
+            .hasMessageContaining("more than once");
+    }
+
+    @Test
+    void a_file_and_a_directory_of_the_same_name_are_two_entries() throws Exception {
+        Path base = config.toRealPath();
+
+        ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": { "r": ["%1$s/data", "%1$s/data/"] } } }
+            """.formatted(base)));
+    }
+
+    @Test
+    void a_tilde_cannot_be_replaced_when_there_is_no_home_directory() throws Exception {
+        Path file = file("""
+            { "my-tools.jar!com.example.ReportTool": { "fs": { "r": ["~/data/"] } } }
+            """);
+
+        thenThrownBy(() -> ToolGrants.load(file, null))
+            .isInstanceOf(ToolGrantsException.class)
+            .hasMessageContaining(file.getFileName().toString())
+            .hasMessageContaining("user.home");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+        "a relative path | { \"a.jar!B\": { \"fs\": { \"r\": [\"data/report.cfg\"] } } }",
+        "~user | { \"a.jar!B\": { \"fs\": { \"r\": [\"~ste/data/\"] } } }",
+        "a bare ~ | { \"a.jar!B\": { \"fs\": { \"r\": [\"~\"] } } }",
+        "a ~ that is not at the start | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/a~b\"] } } }",
+        "a .. segment | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/../etc/\"] } } }",
+        "a .. segment after ~ | { \"a.jar!B\": { \"fs\": { \"r\": [\"~/../other/\"] } } }",
+        "the mode e for fs | { \"a.jar!B\": { \"fs\": { \"e\": [\"/data/x\"] } } }",
+        "a path listed twice | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/x\", \"/data/x\"] } } }",
+        "a path listed twice, written differently | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/x\", \"/data//./x\"] } } }",
+        "a path listed under both r and rw | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/x\"], \"rw\": [\"/data/x\"] } } }",
+        "a name containing * | { \"a.jar!B\": { \"fs\": { \"r\": [\"/data/*\"] } } }",
+        "a blank name | { \"a.jar!B\": { \"fs\": { \"r\": [\" \"] } } }"
+    })
+    void an_fs_entry_that_cannot_be_trusted_is_refused_naming_the_file(String problem, String content) throws Exception {
+        Path file = file(content);
+
+        thenThrownBy(() -> ToolGrants.load(file, config.toRealPath()))
+            .isInstanceOf(ToolGrantsException.class)
+            .hasMessageContaining(file.toString());
+    }
+
+    @Test
     void the_file_shipped_with_the_distribution_is_valid() {
         Path shipped = Path.of("src/main/dist/config/tool-grants.json");
 
