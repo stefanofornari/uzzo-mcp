@@ -16,7 +16,7 @@ import java.util.Optional;
  */
 record FileGrant(Mode mode, Path directory) {
 
-    enum Mode { RO, RW }
+    enum Mode { R, RW }
 
     enum Access { READ, WRITE }
 
@@ -33,7 +33,7 @@ record FileGrant(Mode mode, Path directory) {
             return Optional.empty();
         }
         Mode mode = switch (rest.substring(0, colon)) {
-            case "r" -> Mode.RO;
+            case "r" -> Mode.R;
             case "rw" -> Mode.RW;
             default -> null;
         };

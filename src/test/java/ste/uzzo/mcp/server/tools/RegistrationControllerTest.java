@@ -50,12 +50,22 @@ class RegistrationControllerTest {
     void register_over_http() throws Exception {
         sessions.touch("S1");
 
-        register("S1", BODY.formatted("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\"]"))
+        register("S1", BODY.formatted("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\",\"userinfo:r:/\"]"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.allOf(
                 org.hamcrest.Matchers.containsString("\"accepted\":true"),
-                org.hamcrest.Matchers.containsString("SESSION"))));
+                org.hamcrest.Matchers.containsString("SESSION"),
+                org.hamcrest.Matchers.containsString("userinfo:r:/"))));
         then(asked.size()).isEqualTo(1);
+    }
+
+    @Test
+    void an_invalid_userinfo_grant_is_400_naming_it_and_the_person_is_not_asked() throws Exception {
+        sessions.touch("S1");
+
+        register("S1", BODY.formatted("[\"userinfo:r:/some/path\"]")).andExpect(status().isBadRequest())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("userinfo:r:/some/path")));
+        then(asked).isEmpty();
     }
 
     @Test

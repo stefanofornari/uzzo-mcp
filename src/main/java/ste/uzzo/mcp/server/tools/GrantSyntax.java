@@ -4,7 +4,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Set;
 
-/** The grants a registration may ask for: {@code fs:r|rw:<absolute directory>} and {@code http|https:r|w|rw:/} (tools/US-000026). */
+/**
+ * The grants a registration may ask for: {@code fs:r|rw:<absolute directory>},
+ * {@code http|https:r|w|rw:/} and {@code userinfo:r:/} (tools/US-000026, sandbox/US-000044).
+ */
 final class GrantSyntax {
 
     private static final Set<String> INTERNET_MODES = Set.of("r", "w", "rw");
@@ -42,8 +45,17 @@ final class GrantSyntax {
                     return "Invalid grant '" + grant + "': only the target / (any host) is supported for now";
                 }
                 return null;
+            case "userinfo":
+                if (!parts[1].equals("r")) {
+                    return "Invalid grant '" + grant + "': the mode of userinfo is r";
+                }
+                if (!parts[2].equals("/")) {
+                    return "Invalid grant '" + grant + "': only the target / is supported for userinfo";
+                }
+                return null;
             default:
-                return "Invalid grant '" + grant + "': unsupported resource '" + parts[0] + "', use fs, http or https";
+                return "Invalid grant '" + grant + "': unsupported resource '" + parts[0]
+                    + "', use fs, http, https or userinfo";
         }
     }
 }

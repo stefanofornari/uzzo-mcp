@@ -1,0 +1,9 @@
+# Notes — sandbox/US-000044
+
+- **Grant:** `UserInfoGrant` accepts exactly `userinfo:r:/`; anything else gives no access. `GrantSyntax` accepts the same string for registration and rejects every other `userinfo` mode, target or spelling with an error naming the grant; an unknown resource names `fs`, `http`, `https` and `userinfo`.
+- **Sandbox:** `SandboxSecurityManager.grantedUserInformation` is a step of `alwaysAllowed` for `RuntimePermission accessUserInformation`. It looks up the active grants of the call's session through `ActiveGrants` and `CallContext` and uses the shared `covered(grants, call, matches)` helper, so session binding, lifetime expiry and the `ASK` question per call are the same as for the other grants. Without a call context it denies.
+- **Measured:** on JDK 21 Linux, `Files.getOwner`, `FileOwnerAttributeView.getOwner` and `Files.readAttributes(path, PosixFileAttributes.class).owner()` all check `RuntimePermission accessUserInformation`. `Files.getOwner` also checks the read permission of the file first, so an `fs` grant is still needed.
+- **Dialog:** `GrantDescription.Kind.USER_INFO` gives the plain-words text and warning; `ApprovalPanel` and `AskDialog` show it with the person icon.
+- **Grants file:** `userinfo` is not a resource of `config/tool-grants.json`; the resource `jvm` keeps only `shutdownHooks`.
+- **Leftovers fixed:** the read-only file mode enum is `FileGrant.Mode.R` (no longer `RO`), matching the grant spelling `r`; the main scope wording uses `r` and `rw`.
+- **Tests:** `UserInfoGrantTest` covers owner lookup with and without the grant, the permission alone, the file still needing its own grant, ASK allowed/denied/repeated per call, no call context, other session, ended session, expiry, malformed grants and other permissions. Registration validation is covered in `AgentRegistrationTest`, `RegisterAgentCallbackTest` and `RegistrationControllerTest`, and the dialog words in `DecisionTest`.

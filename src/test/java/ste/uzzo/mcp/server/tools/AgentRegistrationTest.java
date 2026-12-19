@@ -132,6 +132,35 @@ class AgentRegistrationTest {
     }
 
     @Test
+    void userinfo_is_a_valid_grant() {
+        AgentRegistration.Result result = register("S1", List.of("userinfo:r:/"));
+
+        then(result.grants().get(0).accepted()).isTrue();
+        then(result.grants().get(0).lifetime()).isEqualTo("SESSION");
+        then(has("S1", "userinfo:r:/")).isTrue();
+        then(asked.get(0).grants()).containsExactly("userinfo:r:/");
+    }
+
+    @Test
+    void an_invalid_userinfo_grant_is_refused_naming_the_grant_and_the_person_is_not_asked() {
+        for (String grant : List.of("userinfo:rw:/", "userinfo:ro:/", "userinfo:r:/home", "userinfo:r:/extra",
+                "userinfo:r", "userinfo:", "UserInfo:r:/")) {
+            thenThrownBy(() -> register("S1", List.of(grant)))
+                .as(grant)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(grant);
+        }
+        then(asked).isEmpty();
+    }
+
+    @Test
+    void the_error_for_an_unknown_resource_lists_the_supported_ones() {
+        thenThrownBy(() -> register("S1", List.of("ftp:r:/")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("use fs, http, https or userinfo");
+    }
+
+    @Test
     void an_invalid_agent_is_an_error_and_the_person_is_not_asked() {
         thenThrownBy(() -> registration.register("S1", " ", ID, BASE, GRANTS)).isInstanceOf(IllegalArgumentException.class);
         thenThrownBy(() -> registration.register("S1", "A", "nope", BASE, GRANTS)).isInstanceOf(IllegalArgumentException.class);

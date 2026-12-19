@@ -41,9 +41,17 @@ class RegisterAgentCallbackTest {
     @Test
     void the_result_says_what_was_accepted() {
         sessions.touch("S1");
-        String result = tool.call(input("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\"]"), session("S1"));
+        String result = tool.call(input("[\"fs:rw:/home/ste/projects/viber\",\"https:r:/\",\"userinfo:r:/\"]"), session("S1"));
 
-        then(result).contains("\"accepted\":true").contains("SESSION").contains("https:r:/");
+        then(result).contains("\"accepted\":true").contains("SESSION").contains("https:r:/").contains("userinfo:r:/");
+    }
+
+    @Test
+    void an_invalid_userinfo_grant_is_an_error_naming_it() {
+        sessions.touch("S1");
+
+        thenThrownBy(() -> tool.call(input("[\"userinfo:rw:/\"]"), session("S1")))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("userinfo:rw:/");
     }
 
     @Test

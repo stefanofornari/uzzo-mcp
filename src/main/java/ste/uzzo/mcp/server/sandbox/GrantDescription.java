@@ -10,11 +10,15 @@ package ste.uzzo.mcp.server.sandbox;
  */
 public record GrantDescription(Kind kind, String text, String warning) {
 
-    public enum Kind { FILES, INTERNET, UNKNOWN }
+    public enum Kind { FILES, INTERNET, USER_INFO, UNKNOWN }
 
-    /** The description of a resource such as {@code fs:rw:/dir} or {@code https:r:/}. */
+    /** The description of a resource such as {@code fs:rw:/dir}, {@code https:r:/} or {@code userinfo:r:/}. */
     public static GrantDescription of(String resource) {
         String value = resource == null ? "" : resource;
+        if (UserInfoGrant.RESOURCE.equals(value)) {
+            return new GrantDescription(Kind.USER_INFO, "Look up the user and group that own files",
+                "The tool can learn the names of the users and groups that own files. It does not give access to the files.");
+        }
         if (value.startsWith("fs:r:")) {
             return new GrantDescription(Kind.FILES, "Read files in " + value.substring("fs:r:".length()), null);
         }

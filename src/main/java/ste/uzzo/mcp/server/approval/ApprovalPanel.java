@@ -136,9 +136,10 @@ final class ApprovalPanel extends JPanel implements Safe {
         card.setBorder(new EmptyBorder(12, 14, 12, 14));
         card.setAlignmentX(LEFT_ALIGNMENT);
 
-        Color tint = description.kind() == GrantDescription.Kind.FILES ? ACCENT : new Color(0x1B8A5A);
-        JLabel icon = new JLabel(description.kind() == GrantDescription.Kind.FILES
-            ? Icons.folder(26, tint) : Icons.globe(26, tint));
+        Color tint = description.kind() == GrantDescription.Kind.FILES ? ACCENT
+            : description.kind() == GrantDescription.Kind.USER_INFO ? new Color(0x7C4DCC) : new Color(0x1B8A5A);
+        JLabel icon = new JLabel(description.kind() == GrantDescription.Kind.FILES ? Icons.folder(26, tint)
+            : description.kind() == GrantDescription.Kind.USER_INFO ? Icons.person(26, tint) : Icons.globe(26, tint));
         icon.setVerticalAlignment(JLabel.TOP);
         card.add(icon, BorderLayout.WEST);
 

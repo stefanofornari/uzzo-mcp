@@ -117,8 +117,9 @@ final class AskDialog {
         card.setLayout(new BorderLayout(12, 0));
         card.setBorder(new EmptyBorder(12, 14, 12, 14));
         card.setAlignmentX(JComponent.LEFT_ALIGNMENT);
-        JLabel kind = new JLabel(what.kind() == GrantDescription.Kind.FILES
-            ? Icons.folder(26, ACCENT) : Icons.globe(26, new Color(0x1B8A5A)));
+        JLabel kind = new JLabel(what.kind() == GrantDescription.Kind.FILES ? Icons.folder(26, ACCENT)
+            : what.kind() == GrantDescription.Kind.USER_INFO ? Icons.person(26, new Color(0x7C4DCC))
+            : Icons.globe(26, new Color(0x1B8A5A)));
         kind.setVerticalAlignment(JLabel.TOP);
         card.add(kind, BorderLayout.WEST);
         JPanel inner = new JPanel();

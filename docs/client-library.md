@@ -72,7 +72,7 @@ The base directory is a starting location for tools, not a filesystem grant by i
 
 Request only the access the task needs. For example, `https:r:/` permits HTTPS connections to any host in the current sandbox, so it should only be requested when necessary and with the user's approval. Without an applicable grant, a tool that attempts a protected operation receives a tool error.
 
-`userinfo:r:/` is accepted only by servers that support the user information grant (scoped in `uzz/stories/sandbox/scope.md`); another server refuses the request with an error that names the grant, and the person is not asked.
+Request `userinfo:r:/` only when a tool needs to look up the user and group that own files. Include it in the same `grants` list as the other grants (for example in `registerAgent(...)` or in a `POST /uzzo/register` request). The dialog describes it as "Look up the user and group that own files" and warns "The tool can learn the names of the users and groups that own files. It does not give access to the files." It gives names only, so reading a file still needs an `fs` grant. Any other mode, target or spelling of a `userinfo` grant is refused with an error that names the grant, before the person is asked. It is not an entry of `config/tool-grants.json`; that file's `jvm` resource lists only `shutdownHooks`.
 
 A provider belongs to one MCP session; close it when the agent is finished. Closing ends the session on the server, drops its grants and session tool instances, and closes the client. A provider does not reconnect if the server stops or restarts.
 

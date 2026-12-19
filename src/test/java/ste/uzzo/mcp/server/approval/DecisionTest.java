@@ -27,6 +27,10 @@ class DecisionTest {
         then(GrantDescription.of("fs:rw:/tmp/x").warning()).isNotNull();
         then(GrantDescription.of("https:r:/").text()).isEqualTo("Connect to any website over HTTPS");
         then(GrantDescription.of("http:rw:/").text()).contains("HTTP").contains("not encrypted");
+        then(GrantDescription.of("userinfo:r:/").kind()).isEqualTo(GrantDescription.Kind.USER_INFO);
+        then(GrantDescription.of("userinfo:r:/").text()).isEqualTo("Look up the user and group that own files");
+        then(GrantDescription.of("userinfo:r:/").warning()).isEqualTo(
+            "The tool can learn the names of the users and groups that own files. It does not give access to the files.");
         then(GrantDescription.of("weird").kind()).isEqualTo(GrantDescription.Kind.UNKNOWN);
     }
 }

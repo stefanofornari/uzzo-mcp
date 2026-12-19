@@ -85,6 +85,7 @@ public final class SandboxSecurityManager extends SecurityManager {
         ToolGrants.preload();
         FileGrant.parse(null);
         InternetGrant.parse(null);
+        UserInfoGrant.parse(null);
         InternetGrant.forPort(0);
         InternetGrant.forScheme("");
         FileGrant.canonical(Path.of("."));
@@ -139,6 +140,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      *   <li>the files and directories that a grant of the session covers (sandbox/US-000024);</li>
      *   <li>the connections, name lookups and requests that an internet grant of the session covers
      *       (sandbox/US-000025);</li>
+     *   <li>looking up the user and group that own a file, when a user information grant of the session
+     *       covers it (sandbox/US-000044);</li>
      *   <li>reading, and writing system properties, and reading environment variables, that the grants file
      *       lists for every tool on the stack (sandbox/US-000040);</li>
      *   <li>the files and directories that the grants file lists for every tool on the stack, read-only or
@@ -175,6 +178,9 @@ public final class SandboxSecurityManager extends SecurityManager {
         if (permission instanceof RuntimePermission && "getClassLoader".equals(permission.getName())) {
             return !askedByTool(CLASS_LOADER_APIS);
         }
+        if (permission instanceof RuntimePermission && ACCESS_USER_INFORMATION.equals(permission.getName())) {
+            return grantedUserInformation();
+        }
         if (permission instanceof ReflectPermission && "suppressAccessChecks".equals(permission.getName())) {
             return !askedByTool(REFLECTION_APIS);
         }
@@ -186,6 +192,8 @@ public final class SandboxSecurityManager extends SecurityManager {
     /** The name of the permission checked by {@code Runtime.addShutdownHook} and {@code removeShutdownHook}. */
     private static final String SHUTDOWN_HOOKS = "shutdownHooks";
 
+    /** The permission the JDK checks to look up the user and group that own a file (sandbox/US-000044). */
+    private static final String ACCESS_USER_INFORMATION = "accessUserInformation";
     /** The name of the permission checked by {@code Thread.setContextClassLoader}. */
     private static final String SET_CONTEXT_CLASS_LOADER = "setContextClassLoader";
 
@@ -443,6 +451,18 @@ public final class SandboxSecurityManager extends SecurityManager {
         } catch (RuntimeException e) { // a name that is not a URL
             return false;
         }
+    }
+
+    /**
+     * Is the user or group of a file being looked up by tool code of a call whose session holds an
+     * active {@code userinfo:r:/} grant (sandbox/US-000044)? Without a call context, a session or a
+     * grant, it is not; the file itself still needs its own grant.
+     */
+    private boolean grantedUserInformation() {
+        GrantStore grants = ActiveGrants.get();
+        CallContext call = CallContext.current().orElse(null);
+        return grants != null && call != null && covered(grants, call,
+            grant -> UserInfoGrant.parse(grant.resource()).isPresent());
     }
 
     /** Has the session of the running call an active internet grant (of the kind, or of any kind if null)? */

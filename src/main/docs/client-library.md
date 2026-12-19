@@ -47,6 +47,16 @@ RegistrationResult result = tools.registerAgent("UzzoCoder", "7a84b3ea-eddb-11f1
 result.grants().forEach(g -> System.out.println(g.grant() + " accepted=" + g.accepted() + " " + g.lifetime()));
 ```
 
+Grants are written `resource:mode:target`: `fs:r:<absolute directory>`, `fs:rw:<absolute directory>`,
+`http:<mode>:/` or `https:<mode>:/` (mode `r`, `w` or `rw`), and `userinfo:r:/` for looking up the user
+and group that own files. Request `userinfo:r:/` only when a tool needs it, by including it in the
+`grants` list of `registerAgent(...)` or `POST /uzzo/register`. The dialog describes it as "Look up the
+user and group that own files" and warns "The tool can learn the names of the users and groups that own
+files. It does not give access to the files." It gives names only, so reading a file still needs an `fs`
+grant, and it is not an entry of `config/tool-grants.json` (whose `jvm` resource lists only
+`shutdownHooks`). Any other `userinfo` mode, target or spelling is refused with an error naming the
+grant, before the person is asked.
+
 A server that refuses the request (a malformed grant) gives a `ServerRequestException` with its message.
 `tools.endSession()` ends the session at once (the server drops the grants and tool instances); the
 provider is then unusable (`SessionEndedException`) and nothing reconnects. `close()` ends it too.

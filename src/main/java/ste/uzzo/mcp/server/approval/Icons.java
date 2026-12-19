@@ -42,6 +42,14 @@ final class Icons {
         });
     }
 
+    static Icon person(int size, Color color) {
+        return icon(size, color, (g, s, c) -> {
+            g.setColor(c);
+            g.fill(new Ellipse2D.Float(s * 0.34f, s * 0.12f, s * 0.32f, s * 0.32f));
+            g.fill(new RoundRectangle2D.Float(s * 0.16f, s * 0.5f, s * 0.68f, s * 0.38f, s * 0.24f, s * 0.24f));
+        });
+    }
+
     static Icon shield(int size, Color color) {
         return icon(size, color, (g, s, c) -> {
             Path2D.Float shield = new Path2D.Float();
