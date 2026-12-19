@@ -171,7 +171,7 @@ class InternetGrantsTest {
         grants.add("S1", "https:x:/", Lifetime.SESSION);
         grants.add("S1", "https://example.com", Lifetime.SESSION);
         grants.add("S1", "ftp:r:/", Lifetime.SESSION);
-        grants.add("S1", "fs:ro:" + Files.createDirectories(tools.resolve("d")), Lifetime.SESSION);
+        grants.add("S1", "fs:r:" + Files.createDirectories(tools.resolve("d")), Lifetime.SESSION);
 
         thenThrownBy(() -> socket("S1", "example.com:443", "connect,resolve")).hasMessageContaining("denied");
     }

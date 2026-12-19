@@ -26,7 +26,7 @@ final class RegisterAgentCallback implements ToolCallback {
           "id":{"type":"string","description":"Id of the agent, a UUID"},
           "basedir":{"type":"string","description":"Absolute path of the base directory of the agent's project"},
           "grants":{"type":"array","items":{"type":"string"},
-            "description":"Requested grants: fs:ro:<dir>, fs:rw:<dir>, http:<r|w|rw>:/ or https:<r|w|rw>:/"}
+            "description":"Requested grants: fs:r:<dir>, fs:rw:<dir>, http:<r|w|rw>:/ or https:<r|w|rw>:/"}
         },"required":["name","id","basedir","grants"],"additionalProperties":false}""";
 
     private final AgentRegistration registration;

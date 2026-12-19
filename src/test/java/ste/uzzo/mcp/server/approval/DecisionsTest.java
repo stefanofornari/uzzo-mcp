@@ -11,7 +11,7 @@ import static org.assertj.core.api.BDDAssertions.then;
 /** One decision for each grant of a request (server/US-000033). */
 class DecisionsTest {
 
-    private static final GrantRequest REQUEST = new GrantRequest("A", "id", List.of("https:r:/", "fs:ro:/tmp"));
+    private static final GrantRequest REQUEST = new GrantRequest("A", "id", List.of("https:r:/", "fs:r:/tmp"));
 
     @Test
     void the_same_decision_for_every_grant() {

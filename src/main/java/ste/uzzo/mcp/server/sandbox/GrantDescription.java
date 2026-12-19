@@ -15,8 +15,8 @@ public record GrantDescription(Kind kind, String text, String warning) {
     /** The description of a resource such as {@code fs:rw:/dir} or {@code https:r:/}. */
     public static GrantDescription of(String resource) {
         String value = resource == null ? "" : resource;
-        if (value.startsWith("fs:ro:")) {
-            return new GrantDescription(Kind.FILES, "Read files in " + value.substring("fs:ro:".length()), null);
+        if (value.startsWith("fs:r:")) {
+            return new GrantDescription(Kind.FILES, "Read files in " + value.substring("fs:r:".length()), null);
         }
         if (value.startsWith("fs:rw:")) {
             return new GrantDescription(Kind.FILES, "Read and write files in " + value.substring("fs:rw:".length()),

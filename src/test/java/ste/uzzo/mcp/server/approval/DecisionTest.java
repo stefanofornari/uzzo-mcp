@@ -23,7 +23,7 @@ class DecisionTest {
 
     @Test
     void grants_are_described_in_plain_words() {
-        then(GrantDescription.of("fs:ro:/tmp/x").text()).isEqualTo("Read files in /tmp/x");
+        then(GrantDescription.of("fs:r:/tmp/x").text()).isEqualTo("Read files in /tmp/x");
         then(GrantDescription.of("fs:rw:/tmp/x").warning()).isNotNull();
         then(GrantDescription.of("https:r:/").text()).isEqualTo("Connect to any website over HTTPS");
         then(GrantDescription.of("http:rw:/").text()).contains("HTTP").contains("not encrypted");

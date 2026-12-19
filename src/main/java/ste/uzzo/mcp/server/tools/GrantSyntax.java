@@ -4,7 +4,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Set;
 
-/** The grants a registration may ask for: {@code fs:ro|rw:<absolute directory>} and {@code http|https:r|w|rw:/} (tools/US-000026). */
+/** The grants a registration may ask for: {@code fs:r|rw:<absolute directory>} and {@code http|https:r|w|rw:/} (tools/US-000026). */
 final class GrantSyntax {
 
     private static final Set<String> INTERNET_MODES = Set.of("r", "w", "rw");
@@ -23,8 +23,8 @@ final class GrantSyntax {
         }
         switch (parts[0]) {
             case "fs":
-                if (!parts[1].equals("ro") && !parts[1].equals("rw")) {
-                    return "Invalid grant '" + grant + "': the mode of a directory is ro or rw";
+                if (!parts[1].equals("r") && !parts[1].equals("rw")) {
+                    return "Invalid grant '" + grant + "': the mode of a directory is r or rw";
                 }
                 try {
                     if (!Path.of(parts[2]).isAbsolute()) {

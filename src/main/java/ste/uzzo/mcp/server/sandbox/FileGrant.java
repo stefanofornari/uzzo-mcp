@@ -8,9 +8,9 @@ import java.util.Deque;
 import java.util.Optional;
 
 /**
- * A directory grant, {@code fs:ro:<directory>} or {@code fs:rw:<directory>} (sandbox/US-000024).
+ * A directory grant, {@code fs:r:<directory>} or {@code fs:rw:<directory>} (sandbox/US-000024).
  * <p>
- * {@code ro} allows reading and listing, {@code rw} also writing and deleting; both cover
+ * {@code r} allows reading and listing, {@code rw} also writing and deleting; both cover
  * everything under the directory, and executing is never allowed. Paths are compared in their
  * canonical form, so {@code ..} and links that lead outside the directory do not match.
  */
@@ -33,7 +33,7 @@ record FileGrant(Mode mode, Path directory) {
             return Optional.empty();
         }
         Mode mode = switch (rest.substring(0, colon)) {
-            case "ro" -> Mode.RO;
+            case "r" -> Mode.RO;
             case "rw" -> Mode.RW;
             default -> null;
         };

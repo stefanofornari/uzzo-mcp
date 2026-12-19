@@ -146,7 +146,7 @@ The sandbox applies whenever tool code is on the call stack, including when a to
 
 ### Requires an approved grant
 
-- **Filesystem:** `fs:ro:/work/project` allows reading and listing under that directory. `fs:rw:/work/project` also allows writing and deleting. Access is confined to the canonical granted path; traversal and links that lead outside it are denied. Executing files is never allowed.
+- **Filesystem:** `fs:r:/work/project` allows reading and listing under that directory. `fs:rw:/work/project` also allows writing and deleting. Access is confined to the canonical granted path; traversal and links that lead outside it are denied. Executing files is never allowed.
 - **Network:** `http:r:/` allows connections to any host on port 80; `https:r:/` allows connections to any host on port 443. Other ports and schemes remain denied. The `r`, `w`, or `rw` mode is accepted but not enforced, so an internet grant allows both sending and receiving.
 
 The person approves or denies requested grants. An `ASK` grant prompts when the tool first needs that access during each call; session and duration grants remain active only for their approved lifetime. A grant for one session never authorizes another session. The `Path` passed to a tool constructor and `uzzo.dirs.project` identify the agent's base directory but do not grant access to it.

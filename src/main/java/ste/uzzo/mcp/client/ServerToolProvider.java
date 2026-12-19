@@ -111,7 +111,7 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
      *
      * @param id       the agent id, a UUID
      * @param basedir  the absolute base directory of the agent
-     * @param grants   for example {@code fs:ro:/home/ste/projects/viber} or {@code https:r:/}
+     * @param grants   for example {@code fs:r:/home/ste/projects/viber} or {@code https:r:/}
      * @throws ServerRequestException    if the server refuses the request, with its message
      * @throws ServerUnavailableException if the server cannot be reached
      * @throws SessionEndedException      after {@link #endSession()}

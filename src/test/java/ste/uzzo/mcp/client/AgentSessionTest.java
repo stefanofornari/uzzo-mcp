@@ -77,17 +77,17 @@ class AgentSessionTest {
              ServerToolProvider provider = ServerToolProvider.of(server.url())) {
 
             RegistrationResult result = provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste/projects/viber"),
-                List.of("fs:ro:/home/ste/projects/viber"));
+                List.of("fs:r:/home/ste/projects/viber"));
 
             then(result.agentId()).isEqualTo(AGENT);
             then(result.grants()).singleElement().satisfies(grant -> {
-                then(grant.grant()).isEqualTo("fs:ro:/home/ste/projects/viber");
+                then(grant.grant()).isEqualTo("fs:r:/home/ste/projects/viber");
                 then(grant.accepted()).isTrue();
                 then(grant.lifetime()).isEqualTo("SESSION");
             });
             GrantStore grants = server.bean(GrantStore.class);
             try (CallContext call = CallContext.begin(provider.sessionId(), null, "c1")) {
-                then(grants.find(call, "fs:ro:/home/ste/projects/viber")).isPresent();
+                then(grants.find(call, "fs:r:/home/ste/projects/viber")).isPresent();
             }
         }
     }
@@ -99,7 +99,7 @@ class AgentSessionTest {
              ServerToolProvider provider = ServerToolProvider.of(server.url())) {
 
             RegistrationResult result = provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste"),
-                List.of("fs:ro:/home/ste", "https:r:/"));
+                List.of("fs:r:/home/ste", "https:r:/"));
 
             then(result.grants()).extracting(RegistrationResult.GrantOutcome::accepted).containsExactly(false, false);
             then(result.grants()).extracting(RegistrationResult.GrantOutcome::lifetime).containsOnlyNulls();
@@ -137,7 +137,7 @@ class AgentSessionTest {
     void ending_the_session_drops_it_and_its_grants() throws Exception {
         try (RunningServer server = RunningServer.start(tools, approver, "Echo");
              ServerToolProvider provider = ServerToolProvider.of(server.url())) {
-            provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste"), List.of("fs:ro:/home/ste"));
+            provider.registerAgent("UzzoCoder", AGENT, Path.of("/home/ste"), List.of("fs:r:/home/ste"));
             String session = provider.sessionId();
             SessionRegistry sessions = server.bean(SessionRegistry.class);
             then(sessions.isActive(session)).isTrue();
@@ -146,7 +146,7 @@ class AgentSessionTest {
 
             then(sessions.isActive(session)).isFalse();
             try (CallContext call = CallContext.begin(session, null, "c1")) {
-                then(server.bean(GrantStore.class).find(call, "fs:ro:/home/ste")).isEmpty();
+                then(server.bean(GrantStore.class).find(call, "fs:r:/home/ste")).isEmpty();
             }
         }
     }

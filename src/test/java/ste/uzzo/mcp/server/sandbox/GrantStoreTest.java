@@ -10,7 +10,7 @@ import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 /** Every grant has a limited lifetime and belongs to one session (sandbox/US-000023). */
 class GrantStoreTest {
 
-    private static final String DIR = "fs:ro:/home/ste/projects/viber";
+    private static final String DIR = "fs:r:/home/ste/projects/viber";
 
     private final MutableClock clock = new MutableClock("2026-12-03T10:00:00Z");
     private final SessionRegistry sessions = new SessionRegistry(clock, Duration.ofMinutes(30));
@@ -123,7 +123,7 @@ class GrantStoreTest {
         grants.add("S1", DIR, Lifetime.SESSION);
 
         try (CallContext call = CallContext.begin("S1", null, "c1")) {
-            then(grants.find(call, "fs:ro:/etc")).isEmpty();
+            then(grants.find(call, "fs:r:/etc")).isEmpty();
         }
     }
 

@@ -42,7 +42,7 @@ static String runAgent(ChatModel chatModel) throws Exception {
             UUID.randomUUID().toString(),
             project,
             List.of(
-                "fs:ro:" + project,   // read files and list directories under the project
+                "fs:r:" + project,   // read files and list directories under the project
                 "https:r:/",          // connect to any website over HTTPS
                 "userinfo:r:/"));     // look up the user and group that own files
 
@@ -64,7 +64,7 @@ static String runAgent(ChatModel chatModel) throws Exception {
 
 | Grant | What it is for |
 |-------|----------------|
-| `fs:ro:<directory>` | Read-only access to a directory: tools can read files and list directories anywhere under it, but cannot create, change or delete anything. Use `fs:rw:<directory>` when tools must write too. The directory must be an absolute path. |
+| `fs:r:<directory>` | Read-only access to a directory: tools can read files and list directories anywhere under it, but cannot create, change or delete anything. Use `fs:rw:<directory>` when tools must write too. The directory must be an absolute path. |
 | `https:r:/` (or `http:r:/`) | Connections to URLs over HTTPS (or plain HTTP) to any host: tools can call web services. The target is always `/` for now, so it is not limited to one site; request it only when the task needs the internet. |
 | `userinfo:r:/` | Looking up the user and group that own files, for example what a Git tool does when it opens a repository. It gives names only and no access to the files, which still need an `fs` grant. |
 

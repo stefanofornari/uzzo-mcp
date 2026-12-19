@@ -54,7 +54,7 @@ class DirectoryGrantsTest {
 
     @Test
     void a_tool_reads_and_lists_inside_a_read_only_directory() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.SESSION);
+        grants.add("S1", "fs:r:" + project, Lifetime.SESSION);
 
         then(read("S1", project.resolve("src/Main.java"))).isEqualTo("class Main {}");
         then(list("S1", project.resolve("src"))).isEqualTo("1");
@@ -62,7 +62,7 @@ class DirectoryGrantsTest {
 
     @Test
     void a_tool_cannot_write_inside_a_read_only_directory() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.SESSION);
+        grants.add("S1", "fs:r:" + project, Lifetime.SESSION);
 
         thenThrownBy(() -> write("S1", project.resolve("out.txt"))).hasMessageContaining("denied");
         then(project.resolve("out.txt")).doesNotExist();
@@ -127,7 +127,7 @@ class DirectoryGrantsTest {
 
     @Test
     void a_class_or_jar_file_outside_the_class_path_is_not_readable_even_with_a_grant_elsewhere() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.SESSION);
+        grants.add("S1", "fs:r:" + project, Lifetime.SESSION);
 
         thenThrownBy(() -> read("S1", other.resolve("lib.jar"))).hasMessageContaining("denied");
     }
@@ -142,7 +142,7 @@ class DirectoryGrantsTest {
 
     @Test
     void an_expired_grant_does_not_apply() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.DURATION, Duration.ofMinutes(10));
+        grants.add("S1", "fs:r:" + project, Lifetime.DURATION, Duration.ofMinutes(10));
         then(read("S1", project.resolve("src/Main.java"))).isEqualTo("class Main {}");
 
         clock.advance(Duration.ofMinutes(11));
@@ -153,7 +153,7 @@ class DirectoryGrantsTest {
 
     @Test
     void an_ask_grant_allows_nothing_by_itself() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         thenThrownBy(() -> read("S1", project.resolve("src/Main.java"))).hasMessageContaining("denied");
     }
@@ -162,7 +162,7 @@ class DirectoryGrantsTest {
     void a_grant_that_is_not_a_directory_grant_gives_no_file_access() throws Exception {
         grants.add("S1", "http://example.com", Lifetime.SESSION);
         grants.add("S1", "fs:xx:" + project, Lifetime.SESSION);
-        grants.add("S1", "fs:ro", Lifetime.SESSION);
+        grants.add("S1", "fs:r", Lifetime.SESSION);
 
         thenThrownBy(() -> read("S1", project.resolve("src/Main.java"))).hasMessageContaining("denied");
     }

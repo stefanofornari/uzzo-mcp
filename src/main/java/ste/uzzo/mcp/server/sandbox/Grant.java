@@ -5,7 +5,7 @@ import java.time.Instant;
 /**
  * A resource an agent has been given access to, in one session, for a limited time.
  * <p>
- * The resource is described by a string (for example {@code fs:ro:/home/ste/projects});
+ * The resource is described by a string (for example {@code fs:r:/home/ste/projects});
  * what it means is up to the stories that check it. A grant is created by {@link GrantStore}.
  */
 public final class Grant {

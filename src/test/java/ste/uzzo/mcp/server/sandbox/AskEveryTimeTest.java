@@ -57,23 +57,23 @@ class AskEveryTimeTest {
 
     @Test
     void the_person_allows_the_call_and_is_asked_what_and_by_which_tool() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         then(read("S1")).isEqualTo("class Main {}");
-        then(asked).containsExactly("Read|fs:ro:" + project);
+        then(asked).containsExactly("Read|fs:r:" + project);
     }
 
     @Test
     void the_person_denies_the_call() throws Exception {
         answer.set(false);
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         thenThrownBy(() -> read("S1")).hasMessageContaining("denied");
     }
 
     @Test
     void a_call_is_asked_once_however_many_times_it_uses_the_grant() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         String result = run("Three", "String a = " + expression() + "; " + expression() + "; return a + " + expression() + ";", "S1");
 
@@ -84,7 +84,7 @@ class AskEveryTimeTest {
     @Test
     void a_denial_lasts_for_the_call() throws Exception {
         answer.set(false);
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         String result = run("Twice", "int denied = 0; for (int i = 0; i < 2; i++) { try { " + expression() + "; } catch (SecurityException e) { denied++; } } return String.valueOf(denied);", "S1");
 
@@ -94,7 +94,7 @@ class AskEveryTimeTest {
 
     @Test
     void the_next_call_asks_again() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         read("S1");
         read("S1");
@@ -104,7 +104,7 @@ class AskEveryTimeTest {
 
     @Test
     void a_session_grant_is_not_asked() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.SESSION);
+        grants.add("S1", "fs:r:" + project, Lifetime.SESSION);
 
         read("S1");
 
@@ -113,7 +113,7 @@ class AskEveryTimeTest {
 
     @Test
     void what_the_grant_does_not_cover_is_denied_and_not_asked() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         thenThrownBy(() -> run("Etc", "return new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(\"/etc/hostname\")));", "S1"))
             .hasMessageContaining("denied");
@@ -122,7 +122,7 @@ class AskEveryTimeTest {
 
     @Test
     void another_session_is_not_asked_and_has_nothing() throws Exception {
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
         sessions.touch("S2");
 
         thenThrownBy(() -> read("S2")).hasMessageContaining("denied");
@@ -132,7 +132,7 @@ class AskEveryTimeTest {
     @Test
     void without_an_approver_an_ask_grant_allows_nothing() throws Exception {
         ActiveGrants.useApprover(null);
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         thenThrownBy(() -> read("S1")).hasMessageContaining("denied");
     }
@@ -142,7 +142,7 @@ class AskEveryTimeTest {
         ActiveGrants.useApprover((call, resource) -> {
             throw new IllegalStateException("boom");
         });
-        grants.add("S1", "fs:ro:" + project, Lifetime.ASK);
+        grants.add("S1", "fs:r:" + project, Lifetime.ASK);
 
         thenThrownBy(() -> read("S1")).hasMessageContaining("denied");
     }

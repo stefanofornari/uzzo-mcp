@@ -142,7 +142,7 @@ class ServerUnderSandboxTest {
             then(sessions.isActive(session)).isTrue(); // known as soon as the server has accepted the request that opens it
 
             call(client, port, session, "Echo", 2);
-            grants.add(session, "fs:ro:/home/ste", Lifetime.SESSION);
+            grants.add(session, "fs:r:/home/ste", Lifetime.SESSION);
             then(sessions.isActive(session)).isTrue();
 
             HttpRequest delete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/mcp"))
@@ -154,7 +154,7 @@ class ServerUnderSandboxTest {
 
             then(sessions.isActive(session)).isFalse();
             try (CallContext call = CallContext.begin(session, null, "c1")) {
-                then(grants.find(call, "fs:ro:/home/ste")).isEmpty();
+                then(grants.find(call, "fs:r:/home/ste")).isEmpty();
             }
         }
     }
