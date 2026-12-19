@@ -96,6 +96,7 @@ final class JarToolCallback implements ToolCallback, Safe {
         SecurityException denial = denialIn(cause);
         if (denial != null) {
             ToolCallLogger.finished(name, ToolCallLogger.Status.DENIED, start, denial.getMessage());
+            ToolCallLogger.denied(name, cause);
             return new IllegalStateException("Tool " + name + ": execution denied by the server's security policy", cause);
         }
         ToolCallLogger.finished(name, ToolCallLogger.Status.FAILED, start, cause.getClass().getName() + ": " + cause.getMessage());
