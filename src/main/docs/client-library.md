@@ -43,7 +43,7 @@ asks for; the person is asked once and a denial is a result, not an exception:
 
 ```java
 RegistrationResult result = tools.registerAgent("UzzoCoder", "7a84b3ea-eddb-11f1-ae82-976b6c1f3868",
-    Path.of("/home/ste/projects/viber"), List.of("fs:ro:/home/ste/projects/viber", "https:r:/"));
+    Path.of("/home/ste/projects/viber"), List.of("fs:ro:/home/ste/projects/viber", "https:r:/", "userinfo:r:/"));
 result.grants().forEach(g -> System.out.println(g.grant() + " accepted=" + g.accepted() + " " + g.lifetime()));
 ```
 

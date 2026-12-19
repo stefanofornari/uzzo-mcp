@@ -41,7 +41,10 @@ static String runAgent(ChatModel chatModel) throws Exception {
             "Project assistant",
             UUID.randomUUID().toString(),
             project,
-            List.of("fs:ro:" + project));
+            List.of(
+                "fs:ro:" + project,   // read files and list directories under the project
+                "https:r:/",          // connect to any website over HTTPS
+                "userinfo:r:/"));     // look up the user and group that own files
 
         if (registration.grants().stream().anyMatch(grant -> !grant.accepted())) {
             throw new IllegalStateException("The requested access was not approved");
@@ -57,9 +60,19 @@ static String runAgent(ChatModel chatModel) throws Exception {
 }
 ```
 
-`registerAgent` is optional for tools that need no protected resources. It registers the agent in this provider's session before the model runs. The person using the server is asked to approve or deny each requested grant; check `RegistrationResult` rather than assuming a request was approved. For example, `fs:ro:/work/project` requests read access to that directory. The base directory is a starting location for tools, not a filesystem grant by itself.
+`registerAgent` is optional for tools that need no protected resources. It registers the agent in this provider's session before the model runs. The person using the server is asked to approve or deny each requested grant; check `RegistrationResult` rather than assuming a request was approved. Each grant is written `resource:mode:target`:
+
+| Grant | What it is for |
+|-------|----------------|
+| `fs:ro:<directory>` | Read-only access to a directory: tools can read files and list directories anywhere under it, but cannot create, change or delete anything. Use `fs:rw:<directory>` when tools must write too. The directory must be an absolute path. |
+| `https:r:/` (or `http:r:/`) | Connections to URLs over HTTPS (or plain HTTP) to any host: tools can call web services. The target is always `/` for now, so it is not limited to one site; request it only when the task needs the internet. |
+| `userinfo:r:/` | Looking up the user and group that own files, for example what a Git tool does when it opens a repository. It gives names only and no access to the files, which still need an `fs` grant. |
+
+The base directory is a starting location for tools, not a filesystem grant by itself.
 
 Request only the access the task needs. For example, `https:r:/` permits HTTPS connections to any host in the current sandbox, so it should only be requested when necessary and with the user's approval. Without an applicable grant, a tool that attempts a protected operation receives a tool error.
+
+`userinfo:r:/` is accepted only by servers that support the user information grant (scoped in `uzz/stories/sandbox/scope.md`); another server refuses the request with an error that names the grant, and the person is not asked.
 
 A provider belongs to one MCP session; close it when the agent is finished. Closing ends the session on the server, drops its grants and session tool instances, and closes the client. A provider does not reconnect if the server stops or restarts.
 
