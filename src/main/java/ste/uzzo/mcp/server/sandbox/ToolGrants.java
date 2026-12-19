@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
  * (sandbox/US-000039): per tool ({@code <jar>!<class>}), per resource type, the names it may
  * read ({@code r}) or read and write ({@code rw}, which includes read). The resource {@code jvm}
  * lists the JVM-wide operations the tool may execute ({@code e}), such as {@code shutdownHooks}
- * (sandbox/US-000042). The resource {@code fs} lists files and directories the tool may read
+ * (sandbox/US-000042) and {@code accessUserInformation}, looking up the user and group of a file. The resource {@code fs} lists files and directories the tool may read
  * ({@code r}) or read and write ({@code rw}): a name with a trailing {@code /} is a directory, covering
  * everything under it, otherwise it is exactly that file; a name is an absolute path or starts with
  * {@code ~/}, which is replaced by the home directory when the file is read (sandbox/US-000043).
@@ -45,7 +45,7 @@ public final class ToolGrants {
     public static final String FS = "fs";
 
     /** The operations the resource {@code jvm} may list. */
-    public static final Set<String> JVM_OPERATIONS = Set.of("shutdownHooks");
+    public static final Set<String> JVM_OPERATIONS = Set.of("shutdownHooks", "accessUserInformation");
 
     /** No grants at all. */
     public static final ToolGrants NONE = new ToolGrants(Map.of());

@@ -117,6 +117,23 @@ class ToolGrantsFileTest {
     }
 
     @Test
+    void a_tool_looks_up_the_owner_of_a_file_when_the_file_lists_user_information_for_it() throws Exception {
+        grants("{ \"Owner.jar!Owner\": { \"fs\": { \"r\": [\"" + work + "/\"] }, \"jvm\": { \"e\": [\"accessUserInformation\"] } } }");
+
+        then(call(tool("Owner", "return String.valueOf(java.nio.file.Files.getOwner(java.nio.file.Path.of(\"" + work + "\")) != null);")))
+            .isEqualTo("true");
+    }
+
+    @Test
+    void the_owner_of_a_file_is_denied_when_the_file_does_not_list_user_information_for_the_tool() throws Exception {
+        grants("{ \"Owner.jar!Owner\": { \"fs\": { \"r\": [\"" + work + "/\"] } } }");
+        String guarded = "try { java.nio.file.Files.getOwner(java.nio.file.Path.of(\"" + work + "\")); return \"owner\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        then(call(tool("Owner", guarded))).startsWith("Denied").contains("accessUserInformation");
+    }
+
+    @Test
     void a_shutdown_hook_is_denied_to_a_tool_the_file_does_not_list_it_for() throws Exception {
         grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"shutdownHooks\"] }, \"sysprops\": { \"r\": [\"user.home\"] } } }");
         String guarded = "try { Runtime.getRuntime().addShutdownHook(new Thread(() -> { })); return \"added\"; }"
