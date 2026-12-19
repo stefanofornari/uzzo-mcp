@@ -65,10 +65,11 @@
         "user.home"
       ]
     },
-    // The configuration JGit reads: the user's git config, its XDG directory (config, ignore, attributes)
-    // and JGit's own. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
+    // The configuration JGit reads: the user's git config and its XDG directory (config, ignore, attributes).
+    // JGit also keeps its own directory, where it saves the filesystem timestamp measurements, so that one is
+    // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
     // credential files are deliberately not listed.
-    "fs": { "r": ["~/.config/git/", "~/.config/jgit/", "~/.gitconfig"] },
+    "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] },
     "jvm": { "e": ["shutdownHooks"] }
   }
 }
