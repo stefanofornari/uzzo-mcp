@@ -8,8 +8,10 @@
 // deleting and renaming; executing is never allowed. A name is an absolute path or starts with ~/, which is
 // replaced when the server starts by the home directory of the user running it. Relative paths, ~user and ..
 // are refused, and the server's installation folder stays closed whatever is listed here.
-// The resource jvm lists JVM-wide operations a tool may execute (mode e); the only one is shutdownHooks,
-// for libraries that register a hook to clean up when the JVM exits.
+// The resource jvm lists JVM-wide operations a tool may execute (mode e): shutdownHooks, for libraries that
+// register a hook to clean up when the JVM exits, and setContextClassLoader, for libraries that start threads
+// of their own and detach them from the context class loader (JGit does it in static initializers).
+// setContextClassLoader applies to any thread the tool can reach, the calling thread of the server included.
 //
 // Example:
 //
@@ -18,7 +20,7 @@
 //     "varenv":   { "r": ["REPORT_HOME"] },
 //     "sysprops": { "r": ["user.home"], "rw": ["report.locale"] },
 //     "fs":       { "r": ["~/.config/report/", "~/.reportrc"], "rw": ["/var/reports/out/"] },
-//     "jvm":      { "e": ["shutdownHooks"] }
+//     "jvm":      { "e": ["shutdownHooks", "setContextClassLoader"] }
 //   }
 // }
 //
@@ -70,6 +72,6 @@
     // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
     // credential files are deliberately not listed.
     "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] },
-    "jvm": { "e": ["shutdownHooks"] }
+    "jvm": { "e": ["setContextClassLoader", "shutdownHooks"] }
   }
 }

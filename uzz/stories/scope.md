@@ -70,7 +70,7 @@ Options considered:
 
 Decision: option 3. Options 1 and 2 stay as the fallback and as a comparison: 2 is the strictest (no tool can register a hook), 1 is the smallest. If the hook is granted, the sandbox allows `RuntimePermission shutdownHooks` only for a call whose session holds the `jvm:e` grant, like the other grants (`sandbox/US-000024`, `sandbox/US-000025`).
 
-Settled in uzzo-llm: the operation is `e`, the resource is `jvm`, and the entry is `"jvm": { "e": ["shutdownHooks"] }` in `config/tool-grants.json`, next to `varenv` and `sysprops`, for example for `<jar>!ste.llm.tools.GitTools`. The grant comes from the file only, like the other entries of the file: no session or call context is needed. The only operation `jvm` lists is `shutdownHooks`; any other name is refused when the file is read. Other JVM-wide operations (for example `Runtime.exit`) stay never granted until a story needs them.
+Settled in uzzo-llm: the operation is `e`, the resource is `jvm`, and the entry is `"jvm": { "e": ["shutdownHooks"] }` in `config/tool-grants.json`, next to `varenv` and `sysprops`, for example for `<jar>!ste.llm.tools.GitTools`. The grant comes from the file only, like the other entries of the file: no session or call context is needed. The operations `jvm` lists are `shutdownHooks` and `setContextClassLoader` (JGit's `WorkQueue` starts its pool in a static initializer and detaches its threads from the context class loader); any other name is refused when the file is read. Other JVM-wide operations (for example `Runtime.exit`) stay never granted until a story needs them.
 
 ## In-Scope Capabilities
 * **Transport & MCP Protocol**:

@@ -144,7 +144,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      *   <li>the files and directories that the grants file lists for every tool on the stack, read-only or
      *       read-write (sandbox/US-000043);</li>
      *   <li>registering and removing shutdown hooks, when the grants file lists {@code shutdownHooks} for the
-     *       resource {@code jvm} of every tool on the stack (sandbox/US-000042);</li>
+     *       resource {@code jvm} of every tool on the stack (sandbox/US-000042), and setting the context class
+     *       loader of a thread, when it lists {@code setContextClassLoader};</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -185,6 +186,9 @@ public final class SandboxSecurityManager extends SecurityManager {
     /** The name of the permission checked by {@code Runtime.addShutdownHook} and {@code removeShutdownHook}. */
     private static final String SHUTDOWN_HOOKS = "shutdownHooks";
 
+    /** The name of the permission checked by {@code Thread.setContextClassLoader}. */
+    private static final String SET_CONTEXT_CLASS_LOADER = "setContextClassLoader";
+
     /**
      * Is it the read of one environment variable, the read or write of one system property, or the
      * registration of a shutdown hook that the grants file lists for the tool (sandbox/US-000040,
@@ -209,9 +213,10 @@ public final class SandboxSecurityManager extends SecurityManager {
         } else if (permission instanceof RuntimePermission && permission.getName().startsWith(ENVIRONMENT_PREFIX)) {
             resource = "varenv";
             name = permission.getName().substring(ENVIRONMENT_PREFIX.length());
-        } else if (permission instanceof RuntimePermission && SHUTDOWN_HOOKS.equals(permission.getName())) {
+        } else if (permission instanceof RuntimePermission
+                && (SHUTDOWN_HOOKS.equals(permission.getName()) || SET_CONTEXT_CLASS_LOADER.equals(permission.getName()))) {
             resource = ToolGrants.JVM;
-            name = SHUTDOWN_HOOKS;
+            name = permission.getName();
             execute = true;
         } else {
             return false;

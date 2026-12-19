@@ -117,6 +117,26 @@ class ToolGrantsFileTest {
     }
 
     @Test
+    void a_tool_sets_the_context_class_loader_when_the_file_lists_it_for_the_tool() throws Exception {
+        grants("{ \"Loader.jar!Loader\": { \"jvm\": { \"e\": [\"setContextClassLoader\"] } } }");
+        ClassLoader original = Thread.currentThread().getContextClassLoader();
+        try {
+            then(call(tool("Loader", "Thread.currentThread().setContextClassLoader(null); return \"set\";"))).isEqualTo("set");
+        } finally {
+            Thread.currentThread().setContextClassLoader(original);
+        }
+    }
+
+    @Test
+    void the_context_class_loader_is_denied_to_a_tool_the_file_does_not_list_it_for() throws Exception {
+        grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"setContextClassLoader\"] } } }");
+        String guarded = "try { Thread.currentThread().setContextClassLoader(null); return \"set\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        then(call(tool("Loader", guarded))).startsWith("Denied").contains("setContextClassLoader");
+    }
+
+    @Test
     void a_shutdown_hook_is_denied_to_a_tool_the_file_does_not_list_it_for() throws Exception {
         grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"shutdownHooks\"] }, \"sysprops\": { \"r\": [\"user.home\"] } } }");
         String guarded = "try { Runtime.getRuntime().addShutdownHook(new Thread(() -> { })); return \"added\"; }"
