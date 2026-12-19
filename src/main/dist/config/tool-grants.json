@@ -8,9 +8,8 @@
 // deleting and renaming; executing is never allowed. A name is an absolute path or starts with ~/, which is
 // replaced when the server starts by the home directory of the user running it. Relative paths, ~user and ..
 // are refused, and the server's installation folder stays closed whatever is listed here.
-// The resource jvm lists JVM-wide operations a tool may execute (mode e): shutdownHooks, for libraries that
-// register a hook to clean up when the JVM exits, and accessUserInformation, to look up the user and group
-// of a file (for example its owner).
+// The resource jvm lists JVM-wide operations a tool may execute (mode e); the only one is shutdownHooks,
+// for libraries that register a hook to clean up when the JVM exits.
 //
 // Example:
 //
@@ -71,6 +70,6 @@
     // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
     // credential files are deliberately not listed.
     "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] },
-    "jvm": { "e": ["accessUserInformation", "shutdownHooks"] }
+    "jvm": { "e": ["shutdownHooks"] }
   }
 }
