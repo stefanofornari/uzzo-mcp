@@ -32,7 +32,7 @@ These tools require specific environment variables and system properties to func
 * **Configuration — tool-grants.json for uzzo-llm tools**:
   - [ ] Update `src/main/dist/config/tool-grants.json` with grants for the uzzo-llm tool classes:
     - ShellTools: sysprops `r` for `line.separator`, `os.name`, `user.home`
-    - GitTools: varenv `r` for `GIT_TRACE_PERFORMANCE`, `GIT_CONFIG_NOSYSTEM`, `XDG_CONFIG_HOME`, `PATH`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `HOMESHARE`, `GIT_HTTP_USER_AGENT`; sysprops `r` for `user.home`, `os.name`, `java.vendor`, `java.version`, `native.encoding`, `REVWALK_USE_PRIORITY_QUEUE`, `org.eclipse.jgit.util.sha1.implementation`, `org.eclipse.jgit.util.sha1.detectCollision`, `jgit.fs.debug`, `java.library.path`, `jgit.usecygpath`, `http.maxRedirects`, `https.protocols`
+    - GitTools: varenv `r` for `GIT_TRACE_PERFORMANCE`, `GIT_CONFIG_NOSYSTEM`, `XDG_CONFIG_HOME`, `PATH`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `HOMESHARE`, `GIT_HTTP_USER_AGENT`; sysprops `r` for `user.home`, `os.name`, `java.vendor`, `java.version`, `native.encoding`, `REVWALK_USE_PRIORITY_QUEUE`, `org.eclipse.jgit.util.sha1.implementation`, `org.eclipse.jgit.util.sha1.detectCollision`, `jgit.fs.debug`, `java.library.path`, `jgit.usecygpath`, `http.maxRedirects`, `https.protocols`; fs `r` for `~/.gitconfig`, `~/.config/git/`, `~/.config/jgit/` (sandbox/US-000043)
   - [ ] Verify the grants file is valid JSON with comments and loads at server startup
 
 ## Out-of-Scope / Future Enhancements

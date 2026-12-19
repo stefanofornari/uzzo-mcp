@@ -65,6 +65,10 @@
         "user.home"
       ]
     },
+    // The configuration JGit reads: the user's git config, its XDG directory (config, ignore, attributes)
+    // and JGit's own. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
+    // credential files are deliberately not listed.
+    "fs": { "r": ["~/.config/git/", "~/.config/jgit/", "~/.gitconfig"] },
     "jvm": { "e": ["shutdownHooks"] }
   }
 }
