@@ -490,6 +490,8 @@ public final class SandboxSecurityManager extends SecurityManager {
      * answer; a denial lasts for the call too. Without an approver, or for a call that has ended, the
      * answer is no.
      */
+    private static final org.slf4j.Logger ASK_LOG = org.slf4j.LoggerFactory.getLogger(SandboxSecurityManager.class);
+
     private boolean askThePerson(CallContext call, String resource) {
         ToolAccessApprover approver = ActiveGrants.approver();
         if (approver == null || !call.isActive()) {
@@ -499,13 +501,18 @@ public final class SandboxSecurityManager extends SecurityManager {
         java.util.concurrent.CompletableFuture<Boolean> known = call.answers().putIfAbsent(resource, mine);
         if (known == null) {
             boolean allowed = false;
+            long start = System.nanoTime();
+            ASK_LOG.info("Tool '{}' waits for the person to answer the access request '{}'", call.toolName(), resource);
             try {
                 allowed = approver.allow(call, resource);
             } catch (RuntimeException e) {
+                ASK_LOG.warn("Access request '{}' of tool '{}' failed, denied: {}", resource, call.toolName(), e.toString());
                 allowed = false;
             } finally {
                 mine.complete(allowed);
             }
+            ASK_LOG.info("Access request '{}' of tool '{}' {} after {}ms", resource, call.toolName(),
+                allowed ? "allowed" : "denied", (System.nanoTime() - start) / 1_000_000);
             return allowed;
         }
         try {

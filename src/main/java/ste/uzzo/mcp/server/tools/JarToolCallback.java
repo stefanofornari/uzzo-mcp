@@ -62,6 +62,7 @@ final class JarToolCallback implements ToolCallback, Safe {
         String name = definition.name();
         long start = System.nanoTime();
         ToolCallLogger.started(name);
+        java.util.concurrent.ScheduledFuture<?> watch = ToolCallLogger.watch(name, Thread.currentThread(), start);
 
         String sessionId = sessionId(toolContext);
         safe(sessions, registry -> registry.touch(sessionId));
@@ -82,6 +83,10 @@ final class JarToolCallback implements ToolCallback, Safe {
             throw failure(name, start, cause);
         } catch (ReflectiveOperationException | java.io.IOException | LinkageError e) {
             throw failure(name, start, e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e);
+        } catch (RuntimeException | Error e) { // anything else would leave the call without an end in the log
+            throw failure(name, start, e);
+        } finally {
+            watch.cancel(false);
         }
     }
 

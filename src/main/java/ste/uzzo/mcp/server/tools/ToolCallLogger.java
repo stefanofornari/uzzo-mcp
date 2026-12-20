@@ -20,6 +20,27 @@ final class ToolCallLogger {
     private ToolCallLogger() {
     }
 
+    private static final long SLOW_SECONDS = 10;
+    private static final java.util.concurrent.ScheduledExecutorService WATCHDOG =
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "tool-call-watchdog");
+            thread.setDaemon(true);
+            return thread;
+        });
+
+    /** Reports a call that is still running, with the stack of its thread, until it finishes. */
+    static java.util.concurrent.ScheduledFuture<?> watch(String tool, Thread caller, long startNanos) {
+        return WATCHDOG.scheduleAtFixedRate(() -> {
+            StringBuilder stack = new StringBuilder();
+            StackTraceElement[] frames = caller.getStackTrace();
+            for (int i = 0; i < Math.min(frames.length, 15); i++) {
+                stack.append("\n    at ").append(frames[i]);
+            }
+            LOG.warn("Tool call still running: {} after {}ms, thread {} is {}{}", tool,
+                (System.nanoTime() - startNanos) / 1_000_000, caller.getName(), caller.getState(), stack);
+        }, SLOW_SECONDS, SLOW_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
     static void started(String tool) {
         LOG.info("Tool call started: {}", tool);
     }
