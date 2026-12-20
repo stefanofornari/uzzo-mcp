@@ -26,10 +26,10 @@
 //
 // uzzo-llm tools (server/US-000044, server/US-000045)
 {
-  "uzzo-llm-tools.jar!ste.llm.tools.ShellTools": {
+  "uzzo-llm-tools.jar!ste.llm.tools.unix4j.ShellTools": {
     "sysprops": { "r": ["line.separator", "os.name", "user.home"] }
   },
-  "uzzo-llm-tools.jar!ste.llm.tools.GitTools": {
+  "uzzo-llm-tools.jar!ste.llm.tools.jgit.GitTools": {
     "varenv": {
       "r": [
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -71,7 +71,7 @@
     // JGit also keeps its own directory, where it saves the filesystem timestamp measurements, so that one is
     // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
     // credential files are deliberately not listed.
-    "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] },
-    "jvm": { "e": ["setContextClassLoader", "shutdownHooks"] }
+    "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] }
+    //"jvm": { "e": ["setContextClassLoader", "shutdownHooks"] }
   }
 }
