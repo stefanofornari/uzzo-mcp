@@ -87,6 +87,53 @@ class GrantStoreTest {
     }
 
     @Test
+    void an_expired_timed_grant_is_found_as_expired_until_the_session_ends() {
+        grants.add("S1", DIR, Lifetime.DURATION, Duration.ofMinutes(10));
+        grants.add("S1", DIR + "2", Lifetime.SESSION);
+
+        clock.advance(Duration.ofMinutes(11));
+        sessions.touch("S1");
+        try (CallContext call = CallContext.begin("S1", null, "c1")) {
+            then(grants.findExpired(call, g -> g.resource().equals(DIR))).isPresent();
+            then(grants.findExpired(call, g -> g.resource().equals(DIR + "2"))).isEmpty();
+            then(grants.find(call, DIR)).isEmpty();
+        }
+
+        sessions.end("S1");
+        sessions.touch("S1");
+        try (CallContext call = CallContext.begin("S1", null, "c2")) {
+            then(grants.findExpired(call, g -> true)).isEmpty();
+        }
+    }
+
+    @Test
+    void a_renewed_grant_replaces_the_expired_one() {
+        grants.add("S1", DIR, Lifetime.DURATION, Duration.ofMinutes(10));
+        clock.advance(Duration.ofMinutes(11));
+        sessions.touch("S1");
+
+        grants.renew("S1", DIR, Lifetime.SESSION, null);
+
+        try (CallContext call = CallContext.begin("S1", null, "c1")) {
+            then(grants.find(call, DIR)).isPresent();
+            then(grants.findExpired(call, g -> true)).isEmpty();
+        }
+    }
+
+    @Test
+    void nothing_is_renewed_in_a_session_that_has_ended() {
+        grants.add("S1", DIR, Lifetime.DURATION, Duration.ofMinutes(10));
+        clock.advance(Duration.ofMinutes(41)); // idle for longer than the idle timeout
+
+        grants.renew("S1", DIR, Lifetime.SESSION, null);
+
+        sessions.touch("S1");
+        try (CallContext call = CallContext.begin("S1", null, "c1")) {
+            then(grants.find(call, DIR)).isEmpty();
+        }
+    }
+
+    @Test
     void a_timed_grant_without_a_duration_lasts_ten_minutes() {
         Grant grant = grants.add("S1", DIR, Lifetime.DURATION);
 

@@ -13,6 +13,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import ste.uzzo.mcp.server.sandbox.Lifetime;
+import ste.uzzo.mcp.server.sandbox.ToolAccessApprover;
 
 import static org.assertj.core.api.BDDAssertions.then;
 
@@ -120,6 +121,41 @@ class SwingAgentApproverTest {
 
         try (var call = call()) {
             then(approver.allow(call, "https:r:/")).isFalse();
+        }
+    }
+
+    @Test
+    void a_renewal_is_shown_and_answered() {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), (call, resource) -> false,
+            (call, resource) -> java.util.Optional.of(new ToolAccessApprover.Renewal(Lifetime.SESSION, null)), () -> false);
+
+        try (var call = call()) {
+            then(approver.renew(call, "https:r:/")).contains(new ToolAccessApprover.Renewal(Lifetime.SESSION, null));
+        }
+    }
+
+    @Test
+    void without_a_display_a_renewal_is_denied_with_a_warning(CapturedOutput output) {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), (call, resource) -> false,
+            (call, resource) -> {
+                throw new AssertionError("must not be shown");
+            }, () -> true);
+
+        try (var call = call()) {
+            then(approver.renew(call, "https:r:/")).isEmpty();
+        }
+        then(output.getAll()).contains("WARNING").contains("WebFetch").contains("no display");
+    }
+
+    @Test
+    void when_the_renewal_cannot_be_shown_it_is_denied() {
+        SwingAgentApprover approver = new SwingAgentApprover(r -> Decisions.denied(r), (call, resource) -> false,
+            (call, resource) -> {
+                throw new java.awt.HeadlessException("no X");
+            }, () -> false);
+
+        try (var call = call()) {
+            then(approver.renew(call, "https:r:/")).isEmpty();
         }
     }
 }

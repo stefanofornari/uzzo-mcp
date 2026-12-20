@@ -482,7 +482,11 @@ public final class SandboxSecurityManager extends SecurityManager {
             return true;
         }
         Optional<Grant> ask = grants.findAsking(call, matches);
-        return ask.isPresent() && askThePerson(call, ask.get().resource());
+        if (ask.isPresent()) {
+            return askThePerson(call, ask.get().resource());
+        }
+        Optional<Grant> expired = grants.findExpired(call, matches);
+        return expired.isPresent() && askToRenew(grants, call, expired.get().resource());
     }
 
     /**
@@ -497,14 +501,39 @@ public final class SandboxSecurityManager extends SecurityManager {
         if (approver == null || !call.isActive()) {
             return false;
         }
+        return askOnce(call, resource, resource, () -> approver.allow(call, resource));
+    }
+
+    /**
+     * The person is asked to renew a timed grant that has expired, once per call and grant like any
+     * other question; what is chosen replaces the expired grant (sandbox/US-000046).
+     */
+    private boolean askToRenew(GrantStore grants, CallContext call, String resource) {
+        ToolAccessApprover approver = ActiveGrants.approver();
+        if (approver == null || !call.isActive()) {
+            return false;
+        }
+        return askOnce(call, "expired|" + resource, resource, () -> {
+            Optional<ToolAccessApprover.Renewal> renewal = approver.renew(call, resource);
+            renewal.ifPresent(chosen -> {
+                if (chosen.lifetime() == Lifetime.ASK) {
+                    call.answers().put(resource, java.util.concurrent.CompletableFuture.completedFuture(true));
+                }
+                grants.renew(call.sessionId(), resource, chosen.lifetime(), chosen.duration());
+            });
+            return renewal.isPresent();
+        });
+    }
+
+    private boolean askOnce(CallContext call, String key, String resource, java.util.function.BooleanSupplier question) {
         java.util.concurrent.CompletableFuture<Boolean> mine = new java.util.concurrent.CompletableFuture<>();
-        java.util.concurrent.CompletableFuture<Boolean> known = call.answers().putIfAbsent(resource, mine);
+        java.util.concurrent.CompletableFuture<Boolean> known = call.answers().putIfAbsent(key, mine);
         if (known == null) {
             boolean allowed = false;
             long start = System.nanoTime();
             ASK_LOG.info("Tool '{}' waits for the person to answer the access request '{}'", call.toolName(), resource);
             try {
-                allowed = approver.allow(call, resource);
+                allowed = question.getAsBoolean();
             } catch (RuntimeException e) {
                 ASK_LOG.warn("Access request '{}' of tool '{}' failed, denied: {}", resource, call.toolName(), e.toString());
                 allowed = false;

@@ -1,6 +1,7 @@
 package ste.uzzo.mcp.server.approval;
 
 import java.awt.GraphicsEnvironment;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -9,6 +10,7 @@ import java.util.function.BooleanSupplier;
 
 import ste.uzzo.mcp.server.sandbox.CallContext;
 import ste.uzzo.mcp.server.sandbox.ToolAccessApprover;
+import ste.uzzo.mcp.server.sandbox.ToolAccessApprover.Renewal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,10 +33,17 @@ public final class SwingAgentApprover implements AgentApprover, ToolAccessApprov
         boolean ask(CallContext call, String resource) throws Exception;
     }
 
+    /** Shows the question of a tool call that uses a timed grant that has expired (sandbox/US-000046). */
+    @FunctionalInterface
+    interface Renewer {
+        Optional<Renewal> renew(CallContext call, String resource) throws Exception;
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(SwingAgentApprover.class);
 
     private final Presenter presenter;
     private final Asker asker;
+    private final Renewer renewer;
     private final BooleanSupplier headless;
     /**
      * One thread: the requests wait for each other and are shown in the order they arrived. The thread
@@ -49,7 +58,7 @@ public final class SwingAgentApprover implements AgentApprover, ToolAccessApprov
         });
 
     public SwingAgentApprover() {
-        this(ApprovalDialog::show, AskDialog::show, GraphicsEnvironment::isHeadless);
+        this(ApprovalDialog::show, AskDialog::show, ApprovalDialog::renew, GraphicsEnvironment::isHeadless);
     }
 
     SwingAgentApprover(Presenter presenter, BooleanSupplier headless) {
@@ -57,8 +66,13 @@ public final class SwingAgentApprover implements AgentApprover, ToolAccessApprov
     }
 
     SwingAgentApprover(Presenter presenter, Asker asker, BooleanSupplier headless) {
+        this(presenter, asker, (call, resource) -> Optional.empty(), headless);
+    }
+
+    SwingAgentApprover(Presenter presenter, Asker asker, Renewer renewer, BooleanSupplier headless) {
         this.presenter = presenter;
         this.asker = asker;
+        this.renewer = renewer;
         this.headless = headless;
         queue.prestartCoreThread();
     }
@@ -101,6 +115,28 @@ public final class SwingAgentApprover implements AgentApprover, ToolAccessApprov
                 String.valueOf(e.getCause() == null ? e : e.getCause()));
         }
         return false;
+    }
+
+    /**
+     * Asks whether to renew a grant whose time is over, and for how long: one question at a time with
+     * the others. Where nobody can be asked, the answer is no and a warning is logged.
+     */
+    @Override
+    public Optional<Renewal> renew(CallContext call, String resource) {
+        if (headless.getAsBoolean()) {
+            LOG.warn("Expired access '{}' of tool '{}' denied: no display to show the dialog on", resource, printable(call.toolName()));
+            return Optional.empty();
+        }
+        try {
+            return queue.submit(() -> renewer.renew(call, resource)).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.warn("Expired access '{}' of tool '{}' denied: interrupted while waiting for the decision", resource, printable(call.toolName()));
+        } catch (ExecutionException | RuntimeException e) {
+            LOG.warn("Expired access '{}' of tool '{}' denied: the dialog could not be shown: {}", resource, printable(call.toolName()),
+                String.valueOf(e.getCause() == null ? e : e.getCause()));
+        }
+        return Optional.empty();
     }
 
     /** The name of an agent is untrusted: no line breaks or control characters in the log. */

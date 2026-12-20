@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,8 +16,10 @@ import java.util.function.Predicate;
  * <p>
  * A grant belongs to one session and is found only from a call of that session. An ended
  * grant is not found, whatever the tool does, and is removed: a SESSION grant when the
- * session ends or expires, a DURATION grant when its time is over. An ASK grant stays for
- * the session but is never found by {@link #find}: it allows nothing by itself.
+ * session ends or expires. A DURATION grant whose time is over allows nothing and is not found by
+ * {@link #find}, but it stays until the session ends, so that the person can be asked to renew it
+ * ({@link #findExpired}, sandbox/US-000046). An ASK grant stays for the session but is never found
+ * by {@link #find}: it allows nothing by itself.
  */
 public final class GrantStore {
 
@@ -80,7 +81,7 @@ public final class GrantStore {
      * grant that covers a path). An ASK grant is not found.
      */
     public Optional<Grant> findMatching(CallContext call, Predicate<Grant> matches) {
-        return lookup(call, matches, false);
+        return lookup(call, matches, Mode.ACTIVE);
     }
 
     /**
@@ -88,7 +89,30 @@ public final class GrantStore {
      * it lets the call use it (sandbox/US-000034).
      */
     public Optional<Grant> findAsking(CallContext call, Predicate<Grant> matches) {
-        return lookup(call, matches, true);
+        return lookup(call, matches, Mode.ASKING);
+    }
+
+    /**
+     * The timed grant of the call's session that matches and whose time is over, if any, while the
+     * session is still active: the sandbox asks the person whether to renew it (sandbox/US-000046).
+     */
+    public Optional<Grant> findExpired(CallContext call, Predicate<Grant> matches) {
+        return lookup(call, matches, Mode.EXPIRED);
+    }
+
+    /**
+     * Replaces the expired grants of the session for the resource with a new one, chosen by the person.
+     * Nothing is added when the session has ended meanwhile.
+     */
+    public synchronized void renew(String sessionId, String resource, Lifetime lifetime, Duration duration) {
+        if (!sessions.isActive(sessionId)) {
+            return;
+        }
+        List<Grant> grants = bySession.get(sessionId);
+        if (grants != null) {
+            grants.removeIf(grant -> hasEnded(grant) && grant.resource().equals(resource));
+        }
+        add(sessionId, resource, lifetime, duration);
     }
 
     /** Whether a canonical path is inside the always-readable and writable directory of this call's session. */
@@ -98,7 +122,9 @@ public final class GrantStore {
             .isPresent();
     }
 
-    private synchronized Optional<Grant> lookup(CallContext call, Predicate<Grant> matches, boolean asking) {
+    private enum Mode { ACTIVE, ASKING, EXPIRED }
+
+    private synchronized Optional<Grant> lookup(CallContext call, Predicate<Grant> matches, Mode mode) {
         String sessionId = call == null ? null : call.sessionId();
         if (!sessions.isActive(sessionId)) { // may end the session and so remove its grants
             return Optional.empty();
@@ -108,15 +134,21 @@ public final class GrantStore {
             return Optional.empty();
         }
         Grant found = null;
-        for (Iterator<Grant> it = grants.iterator(); it.hasNext();) {
-            Grant grant = it.next();
-            if (hasEnded(grant)) {
-                it.remove();
-            } else if (found == null && (grant.lifetime() == Lifetime.ASK) == asking && matches.test(grant)) {
+        for (Grant grant : grants) {
+            if (found == null && isCandidate(grant, mode) && matches.test(grant)) {
                 found = grant;
             }
         }
         return Optional.ofNullable(found);
+    }
+
+    private boolean isCandidate(Grant grant, Mode mode) {
+        boolean ended = hasEnded(grant);
+        return switch (mode) {
+            case ACTIVE -> !ended && grant.lifetime() != Lifetime.ASK;
+            case ASKING -> grant.lifetime() == Lifetime.ASK;
+            case EXPIRED -> ended;
+        };
     }
 
     private boolean hasEnded(Grant grant) {

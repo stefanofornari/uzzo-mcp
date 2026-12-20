@@ -5,6 +5,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JComponent;
@@ -13,6 +15,9 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
+
+import ste.uzzo.mcp.server.sandbox.CallContext;
+import ste.uzzo.mcp.server.sandbox.ToolAccessApprover.Renewal;
 
 /**
  * The window of a request: a modal dialog on top of the other windows (server/US-000027).
@@ -27,11 +32,28 @@ final class ApprovalDialog {
 
     /** Shows the request and waits for the person to decide; closing the window or Escape is deny. */
     static Decisions show(GrantRequest request) throws Exception {
+        return show(request, "Agent access request", "Access request", "This agent asks for");
+    }
+
+    /**
+     * The question of a tool call that uses a timed grant that has expired, with the choices of the
+     * request: Don't allow, Ask me every time, This session, For a number of minutes (sandbox/US-000046).
+     */
+    static Optional<Renewal> renew(CallContext call, String resource) throws Exception {
+        GrantRequest request = new GrantRequest(call.agentName() == null ? "An agent" : call.agentName(),
+            call.agentId() == null ? "" : call.agentId(), List.of(resource));
+        String tool = call.toolName() == null ? "a tool" : "The tool " + call.toolName();
+        Decision decision = show(request, "Tool access expired", "Access expired",
+            tool + " wants to use an access that has expired").get(0);
+        return decision.granted() ? Optional.of(new Renewal(decision.lifetime(), decision.duration())) : Optional.empty();
+    }
+
+    private static Decisions show(GrantRequest request, String windowTitle, String heading, String section) throws Exception {
         AtomicReference<Decisions> decision = new AtomicReference<>(Decisions.denied(request));
         SwingUtilities.invokeAndWait(() -> {
             chooseLook();
-            JDialog dialog = new JDialog((Frame) null, "Agent access request", true);
-            ApprovalPanel panel = new ApprovalPanel(request, answer -> {
+            JDialog dialog = new JDialog((Frame) null, windowTitle, true);
+            ApprovalPanel panel = new ApprovalPanel(request, heading, section, answer -> {
                 decision.set(answer);
                 dialog.dispose();
             });

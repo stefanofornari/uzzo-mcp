@@ -65,6 +65,8 @@ final class ApprovalPanel extends JPanel implements Safe {
     }
 
     private final GrantRequest request;
+    private final String heading;
+    private final String section;
     private final Consumer<Decisions> answer;
     private final List<JComboBox<Choice>> choices = new ArrayList<>();
     private final List<JSpinner> minutes = new ArrayList<>();
@@ -73,8 +75,15 @@ final class ApprovalPanel extends JPanel implements Safe {
     private boolean answered;
 
     ApprovalPanel(GrantRequest request, Consumer<Decisions> answer) {
+        this(request, "Access request", "This agent asks for", answer);
+    }
+
+    /** With its own words, for the question of an expired grant (sandbox/US-000046). */
+    ApprovalPanel(GrantRequest request, String heading, String section, Consumer<Decisions> answer) {
         super(new BorderLayout());
         this.request = request;
+        this.heading = heading;
+        this.section = section;
         this.answer = answer;
         setName("approval");
         setBackground(Color.WHITE);
@@ -85,7 +94,7 @@ final class ApprovalPanel extends JPanel implements Safe {
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.add(header(request));
         body.add(Box.createVerticalStrut(18));
-        body.add(sectionTitle("This agent asks for"));
+        body.add(sectionTitle(section));
         body.add(Box.createVerticalStrut(8));
         int number = 0;
         for (String resource : request.grants()) {
@@ -112,7 +121,7 @@ final class ApprovalPanel extends JPanel implements Safe {
         JPanel text = new JPanel();
         text.setOpaque(false);
         text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
-        JLabel title = literal("Access request", "title");
+        JLabel title = literal(heading, "title");
         title.setFont(title.getFont().deriveFont(Font.PLAIN, base().getSize2D() + 1f));
         title.setForeground(muted());
         JLabel name = literal(request.agentName(), "agentName");

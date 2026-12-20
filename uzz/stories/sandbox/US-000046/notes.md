@@ -1,0 +1,8 @@
+# Notes — sandbox/US-000046
+
+1. Distinguishing the denials: `GrantStore` no longer removes a `DURATION` grant when its time is over; it only stops finding it (`Mode.ACTIVE`). `findExpired` returns it while the session is active, and `removeSession` drops it with the session. So "expired but session alive" is the only state that triggers a question; a session idle-out removes everything first (`lookup` checks `isActive`).
+2. `SandboxSecurityManager.covered` now has three steps: active grant, `ASK` grant (`allow`), expired grant (`renew`). `askOnce` is the shared once-per-call, shared-by-threads mechanism of `sandbox/US-000034`; the renewal uses the key `expired|<resource>` so it never clashes with the ASK answer of the same resource.
+3. The approver answers a renewal with `ToolAccessApprover.Renewal(lifetime, duration)` (empty means deny); `renew` is a default method returning empty, so existing approvers keep working. The new grant is added by the manager through `GrantStore.renew`, which also removes the expired one and does nothing if the session ended meanwhile.
+4. A renewal as `ASK` allows the rest of the call: the manager stores a completed `true` in the call's answers for the resource before replacing the grant, otherwise the same call would be asked a second time through the new ASK grant.
+5. The dialog reuses `ApprovalPanel` with a single grant and its own heading, so the choices are exactly those of registration. `ApprovalDialog.renew` has no unit test, like the other dialogs; `SwingAgentApprover` and `ExpiredGrantTest` (fake approver) cover the behaviour.
+6. Tests need JDK 21 (`JAVA_HOME`): the SecurityManager cannot be installed on newer JDKs.
