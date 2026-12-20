@@ -37,7 +37,7 @@ final class ApprovalDialog {
 
     /**
      * The question of a tool call that uses a timed grant that has expired, with the choices of the
-     * request: Don't allow, Ask me every time, This session, For a number of minutes (sandbox/US-000046).
+     * request: Don't Allow, Ask me every time, This session and the fixed times from 5 minutes to 24 hours (sandbox/US-000046).
      */
     static Optional<Renewal> renew(CallContext call, String resource) throws Exception {
         GrantRequest request = new GrantRequest(call.agentName() == null ? "An agent" : call.agentName(),

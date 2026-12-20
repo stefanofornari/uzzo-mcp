@@ -19,43 +19,46 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSpinner;
 import javax.swing.JTextArea;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
 import ste.uzzo.mcp.server.sandbox.GrantDescription;
-import ste.uzzo.mcp.server.sandbox.GrantStore;
 import ste.uzzo.mcp.server.sandbox.Lifetime;
 import ste.lazyjava.safe.Safe;
 
 /**
  * What the person sees when an agent asks for grants (server/US-000027): who asks, what for in
  * plain words, what to do with each (allow it never, every time, for the session or for a
- * while: server/US-000033), and the two answers. The panel does not depend on a
+ * fixed time from 5 minutes to 24 hours: server/US-000033), and the two answers. The panel does not depend on a
  * window, so it is also tested without a display. It reports the decision once.
  * <p>
  * The agent name and id come from the agent: they are shown as they are, never as markup.
  */
 final class ApprovalPanel extends JPanel implements Safe {
 
-    static final int MAX_MINUTES = (int) GrantStore.MAX_DURATION.toMinutes();
-    static final int DEFAULT_MINUTES = (int) GrantStore.DEFAULT_DURATION.toMinutes();
-
     private static final Color ACCENT = new Color(0x2F6FDE);
     private static final Color WARNING_FILL = new Color(0xFFF5DB);
     private static final Color WARNING_LINE = new Color(0xEDB84A);
     private static final Color WARNING_TEXT = new Color(0x7A4B00);
 
-    /** What the person can choose for a grant. */
+    /** What the person can choose for a grant: every option has a limit, the longest is 24 hours. */
     enum Choice {
-        DONT("Don't allow"), ASK("Ask me every time"), SESSION("This session"), DURATION("For a number of minutes");
+        DONT("Don't Allow"), ASK("Ask me every time"), SESSION("This session"),
+        MINUTES_5("For 5 minutes", Duration.ofMinutes(5)), MINUTES_30("For 30 minutes", Duration.ofMinutes(30)),
+        HOUR_1("For 1 hour", Duration.ofHours(1)), HOURS_8("For 8 hours", Duration.ofHours(8)),
+        HOURS_24("For 24 hours", Duration.ofHours(24));
 
         private final String label;
+        private final Duration duration;
 
         Choice(String label) {
+            this(label, null);
+        }
+
+        Choice(String label, Duration duration) {
             this.label = label;
+            this.duration = duration;
         }
 
         @Override
@@ -69,7 +72,6 @@ final class ApprovalPanel extends JPanel implements Safe {
     private final String section;
     private final Consumer<Decisions> answer;
     private final List<JComboBox<Choice>> choices = new ArrayList<>();
-    private final List<JSpinner> minutes = new ArrayList<>();
     private final JButton deny = new JButton("Deny");
     private final JButton grant = new JButton("Grant");
     private boolean answered;
@@ -184,30 +186,18 @@ final class ApprovalPanel extends JPanel implements Safe {
         return warning;
     }
 
-    /** The choice for one grant: what it allows and, for a duration, how many minutes. */
+    /** The choice for one grant: what it allows and, for how long. */
     private JComponent chooser(int number) {
         JComboBox<Choice> choice = new JComboBox<>(Choice.values());
         choice.setName("choice-" + number);
         choice.setSelectedItem(Choice.ASK); // the narrowest that works: nothing is allowed silently
-        JSpinner spinner = new JSpinner(new SpinnerNumberModel(DEFAULT_MINUTES, 1, MAX_MINUTES, 1));
-        spinner.setName("minutes-" + number);
-        ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(4);
-        spinner.setEnabled(false);
-        choice.addActionListener(event -> spinner.setEnabled(choice.getSelectedItem() == Choice.DURATION));
         choices.add(choice);
-        minutes.add(spinner);
 
         JPanel row = new JPanel();
         row.setOpaque(false);
         row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
         row.setAlignmentX(LEFT_ALIGNMENT);
         row.add(choice);
-        row.add(Box.createHorizontalStrut(8));
-        row.add(spinner);
-        row.add(Box.createHorizontalStrut(6));
-        JLabel unit = literal("min (max 24 h)", "minutes-unit-" + number);
-        unit.setForeground(muted());
-        row.add(unit);
         row.add(Box.createHorizontalGlue());
         return row;
     }
@@ -237,14 +227,12 @@ final class ApprovalPanel extends JPanel implements Safe {
     private Decisions chosen() {
         List<Decision> decisions = new ArrayList<>();
         for (int i = 0; i < choices.size(); i++) {
-            decisions.add(switch ((Choice) choices.get(i).getSelectedItem()) {
+            Choice choice = (Choice) choices.get(i).getSelectedItem();
+            decisions.add(switch (choice) {
                 case DONT -> Decision.denied();
                 case ASK -> Decision.granted(Lifetime.ASK);
                 case SESSION -> Decision.granted(Lifetime.SESSION);
-                case DURATION -> {
-                    long value = ((Number) minutes.get(i).getValue()).longValue();
-                    yield Decision.grantedFor(Duration.ofMinutes(Math.max(1, Math.min(MAX_MINUTES, value))));
-                }
+                default -> Decision.grantedFor(choice.duration);
             });
         }
         return new Decisions(decisions);
