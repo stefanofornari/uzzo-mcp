@@ -24,6 +24,13 @@ The uzzo-llm library provides a shaded JAR (classifier `all`) that bundles all i
 
 These tools require specific environment variables and system properties to function, declared via `@ToolResources`. The server's `tool-grants.json` must grant access to these for the uzzo-llm tool classes.
 
+### RPC wire log
+Revises `server/US-000020`, whose note 3 keeps tool output out of the log and leaves open whether to log parameters. `US-000020` logs the outcome of a call at the tool layer; this feature logs at the transport layer what the server receives from the wire and what it puts on it, for every RPC activity and not only for tool calls: all the MCP messages (initialize, `tools/list`, `tools/call`, notifications, session `DELETE`) and the registration of an agent over HTTP (`transport/US-000030`), to see what a client asked and what it got back.
+- **Switch**: a logger of its own, `ste.uzzo.mcp.server.rpc`, at DEBUG, off by default; switched on with `logging.level.ste.uzzo.mcp.server.rpc=DEBUG` in `config/application.properties`, independently of the stack traces of `ToolCallLogger`.
+- **Entries**: one for each message received on the MCP endpoint or on the registration endpoint (HTTP method, session id, JSON-RPC body) and one for each message sent (HTTP status, session id, JSON-RPC body), including the messages streamed over SSE. A request and its response share the session id (`Mcp-Session-Id`) and the JSON-RPC id, which correlate them; a notification has no JSON-RPC id and no response.
+- **Content**: the messages as they are on the wire, in both directions; nothing is truncated or masked. Control characters (line breaks included) are escaped so every entry is one line.
+- **Failed or denied tool call**: the response logged is the one on the wire, the tool error of `transport/US-000007`; the stack trace stays in the separate DEBUG entry of `ToolCallLogger`.
+
 ## In-Scope Capabilities
 * **Distribution bundle — uzzo-llm tools JAR**:
   - [ ] Add uzzo-llm shaded JAR (classifier `all`, version 0.0.1-SNAPSHOT) as a Maven dependency with provided scope
@@ -35,7 +42,19 @@ These tools require specific environment variables and system properties to func
     - GitTools: varenv `r` for `GIT_TRACE_PERFORMANCE`, `GIT_CONFIG_NOSYSTEM`, `XDG_CONFIG_HOME`, `PATH`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `HOMESHARE`, `GIT_HTTP_USER_AGENT`; sysprops `r` for `user.home`, `os.name`, `java.vendor`, `java.version`, `native.encoding`, `REVWALK_USE_PRIORITY_QUEUE`, `org.eclipse.jgit.util.sha1.implementation`, `org.eclipse.jgit.util.sha1.detectCollision`, `jgit.fs.debug`, `java.library.path`, `jgit.usecygpath`, `http.maxRedirects`, `https.protocols`; fs `r` for `~/.gitconfig`, `~/.config/git/`; fs `rw` for `~/.config/jgit/`, where JGit saves its filesystem timestamp measurements (sandbox/US-000043)
   - [ ] Verify the grants file is valid JSON with comments and loads at server startup
 
+* **RPC wire log**:
+  - [ ] Log at DEBUG, on the logger `ste.uzzo.mcp.server.rpc`, every message received on the MCP endpoint and on the registration endpoint as it is (HTTP method, session id, JSON-RPC body)
+  - [ ] Log at DEBUG every message sent on them, SSE events included, with the HTTP status and the session id, whatever its outcome (result, tool error, JSON-RPC error, refusal of an unknown session)
+  - [ ] Escape control characters so that an entry is one line; never truncate or mask
+  - [ ] Log nothing from this logger unless it is set to DEBUG, and never at INFO
+  - [ ] Document the logger and how to switch it on in `config/application.properties` and the docs, with a warning that requests and responses can hold sensitive data
+  - [ ] Revise note 3 of `server/US-000020` accordingly
+
 ## Out-of-Scope / Future Enhancements
+* **Masking or truncating messages**: they are logged as they are for now; redaction and a size limit are a later decision
+* **Correlation with the tool-layer entries**: the entries of `server/US-000020` and of the wire log are not linked by an id for now
+* **Separate log file, rotation or retention for the wire log**: it goes wherever the server log goes
+* **Structured (JSON) log format and log shipping**
 * **shell-tools.jar implementation**: The existing `shell-tools.jar` (using unix4j) is a separate tool set from uzzo-llm's ShellTools; its assembly and implementation remain in the tools domain scope
 * **FileSystemTools grants**: No environment or system property grants are required for FileSystemTools (they operate on Path within the granted filesystem directories)
 * **UtilTools / InputTool grants**: No environment or system property grants are required
@@ -55,6 +74,12 @@ These tools require specific environment variables and system properties to func
   - uzzo-llm requirements: `uzz/library/uzzo-llm/README.md`
 
 ### Keywords
+* logging
+* tool-call
+* wire
+* json-rpc
+* mcp
+* audit
 * scope
 * server
 * distribution

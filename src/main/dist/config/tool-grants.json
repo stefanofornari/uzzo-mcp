@@ -71,7 +71,6 @@
     // JGit also keeps its own directory, where it saves the filesystem timestamp measurements, so that one is
     // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
     // credential files are deliberately not listed.
-    "fs": { "r": ["~/.config/git/", "~/.gitconfig"], "rw": ["~/.config/jgit/"] }
-    //"jvm": { "e": ["setContextClassLoader", "shutdownHooks"] }
+    "fs": { "r": ["~/.config/git/", "~/.gitconfig", "~/.smartgit-ai", "~/.gitignore_global"], "rw": ["~/.config/jgit/"] }
   }
 }

@@ -40,6 +40,11 @@ This standard applies to all Java source and tests in the UzzoMCP Server (`uzzo-
 - Keep comments focused on intent and rationale, not on restating the code.
 - Update `README.md` when user-visible behaviour or requirements change.
 
+## Static Methods and Classes
+- Avoid static methods unless for specific needs (e.g. a singleton)
+- If some logic makes sense to be implemented as a standalone function, prefer
+  using an interface with default methods rather than static methods.
+
 ### Keywords
 - coding-standard
 - conventions

@@ -39,6 +39,7 @@ final class SessionTools {
     private static final class State {
         final Map<String, ToolClassLoader> loaders = new HashMap<>();
         final Map<String, Bound> bound = new HashMap<>();
+        final Map<String, Object> instances = new HashMap<>(); // one per tool class, shared by its tool methods
     }
 
     private final DotEnv dotEnv;
@@ -63,10 +64,12 @@ final class SessionTools {
             if (states.get(key) != state) { // discarded while we waited: start again with a new one
                 return bound(sessionId, spec);
             }
-            Bound bound = state.bound.get(spec.className() + "@" + spec.jar());
+            String methodKey = spec.className() + "@" + spec.jar() + "#" + spec.methodName()
+                + spec.parameters().stream().map(p -> p.javaType().getName()).toList();
+            Bound bound = state.bound.get(methodKey);
             if (bound == null) {
                 bound = create(sessionId, state, spec);
-                state.bound.put(spec.className() + "@" + spec.jar(), bound);
+                state.bound.put(methodKey, bound);
             }
             return bound;
         }
@@ -85,6 +88,7 @@ final class SessionTools {
         }
         synchronized (state) {
             state.bound.clear();
+            state.instances.clear();
             for (ToolClassLoader loader : state.loaders.values()) {
                 try {
                     loader.close();
@@ -104,6 +108,17 @@ final class SessionTools {
             state.loaders.put(key, loader);
         }
         Class<?> type = Class.forName(spec.className(), true, loader);
+        Object instance = state.instances.get(key);
+        if (instance == null) {
+            instance = instantiate(sessionId, type);
+            state.instances.put(key, instance);
+        }
+        Method method = ToolParameters.method(type, spec.methodName(), spec.parameters());
+        method.setAccessible(true);
+        return new Bound(instance, method);
+    }
+
+    private Object instantiate(String sessionId, Class<?> type) throws ReflectiveOperationException, IOException {
         Constructor<?> constructor = ToolConstructors.choose(type);
         constructor.setAccessible(true);
         Optional<Path> base = agents == null || sessionId == null
@@ -121,9 +136,6 @@ final class SessionTools {
             }
             return dotEnv.get(name);
         };
-        Object instance = constructor.newInstance(ToolConstructors.arguments(constructor, sessionDotEnv, base.orElse(null)));
-        Method method = ToolParameters.method(type, spec.methodName(), spec.parameters());
-        method.setAccessible(true);
-        return new Bound(instance, method);
+        return constructor.newInstance(ToolConstructors.arguments(constructor, sessionDotEnv, base.orElse(null)));
     }
 }

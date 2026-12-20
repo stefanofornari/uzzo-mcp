@@ -44,9 +44,9 @@ final class JarToolCallback implements ToolCallback, Safe {
 
     /**
      * Calls the tool and logs the call. A denied or failed call throws an exception whose
-     * message is safe for the client (Spring AI MCP sends it as a tool error): it names
-     * the tool and holds no reason, no stack trace and no path. The cause, kept on the
-     * exception, and the reason go to the log only.
+     * message is for the client (Spring AI MCP sends it as a tool error): it names the tool
+     * and gives the message of the failure, never a stack trace. The cause, kept on the
+     * exception, and the stack trace go to the log only.
      */
     @Override
     public String call(String toolInput) {
@@ -76,6 +76,7 @@ final class JarToolCallback implements ToolCallback, Safe {
             ToolCallLogger.finished(name, ToolCallLogger.Status.OK, start, null);
             return result == null ? "" : result.toString();
         } catch (ToolParameters.InvalidArgumentsException e) {
+            ToolCallLogger.failure(name, e);
             ToolCallLogger.finished(name, ToolCallLogger.Status.FAILED, start, e.getMessage());
             throw new IllegalStateException("Tool " + name + ": invalid arguments: " + e.getMessage(), e);
         } catch (InvocationTargetException e) {
@@ -102,10 +103,18 @@ final class JarToolCallback implements ToolCallback, Safe {
         if (denial != null) {
             ToolCallLogger.finished(name, ToolCallLogger.Status.DENIED, start, denial.getMessage());
             ToolCallLogger.denied(name, cause);
-            return new IllegalStateException("Tool " + name + ": execution denied by the server's security policy", cause);
+            return new IllegalStateException("Tool " + name + ": execution denied by the server's security policy: "
+                + reasonOf(denial), cause);
         }
+        ToolCallLogger.failure(name, cause);
         ToolCallLogger.finished(name, ToolCallLogger.Status.FAILED, start, cause.getClass().getName() + ": " + cause.getMessage());
-        return new IllegalStateException("Tool " + name + ": execution failed", cause);
+        return new IllegalStateException("Tool " + name + ": execution failed: " + reasonOf(cause), cause);
+    }
+
+    /** What the client is told of a failure: the message of the exception, on one line; no class name and no stack trace. */
+    private static String reasonOf(Throwable error) {
+        String message = error.getMessage();
+        return ToolCallLogger.oneLine(message == null || message.isBlank() ? error.getClass().getSimpleName() : message);
     }
 
     /** A tool may wrap the denial in its own exception, so the whole cause chain is searched. */

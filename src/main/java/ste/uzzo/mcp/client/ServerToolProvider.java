@@ -181,16 +181,41 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
         }
 
         private RuntimeException classify(ToolExecutionRequest request, ToolExecutionException error) {
-            if (error instanceof dev.langchain4j.mcp.client.McpApplicationErrorException) {
-                return error;
-            }
-            Throwable root = error;
-            while (root.getCause() != null && root.getCause() != root) {
-                root = root.getCause();
-            }
-            String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
-            return new ServerUnavailableException("Tool " + request.name() + " failed: the MCP server at " + endpoint
-                + " cannot be reached (" + reason + "). It may have stopped or moved to another port.");
+            return ServerToolProvider.classify(request, endpoint, error);
         }
+    }
+
+    /**
+     * A tool error the server answered (with or without a message), a JSON-RPC error or a call
+     * that timed out fails the call and leaves the session open; only a failure to reach the
+     * server is {@link ServerUnavailableException}, which makes the caller end the session.
+     */
+    static RuntimeException classify(ToolExecutionRequest request, URI endpoint, ToolExecutionException error) {
+        if (error instanceof dev.langchain4j.mcp.client.McpApplicationErrorException
+                || isMessageOnly(error) || causedByTimeout(error)) {
+            return error;
+        }
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
+        return new ServerUnavailableException("Tool " + request.name() + " failed: the MCP server at " + endpoint
+            + " cannot be reached (" + reason + "). It may have stopped or moved to another port.");
+    }
+
+    /** LangChain4j wraps the message of an error the server answered in a plain RuntimeException. */
+    private static boolean isMessageOnly(ToolExecutionException error) {
+        Throwable cause = error.getCause();
+        return cause == null || cause.getClass() == RuntimeException.class && cause.getCause() == null;
+    }
+
+    private static boolean causedByTimeout(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.util.concurrent.TimeoutException || t instanceof java.net.http.HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -25,6 +25,7 @@
 | server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | DONE |
 | server/US-000033 | Decide Each Grant of a Request on Its Own | DONE |
 | server/US-000041 | Include uzzo-llm Tools in Server Distribution | TODO |
+| server/US-000045 | Log the RPC Traffic of the Server on the Wire | DONE |
 
 ## tools
 

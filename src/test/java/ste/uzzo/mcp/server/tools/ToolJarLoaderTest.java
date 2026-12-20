@@ -210,7 +210,7 @@ class ToolJarLoaderTest {
 
         org.assertj.core.api.BDDAssertions.thenThrownBy(() -> tool.call("{}"))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Tool Fail: execution failed")
+            .hasMessage("Tool Fail: execution failed: boom")
             .hasRootCauseMessage("boom");
     }
 }

@@ -59,7 +59,12 @@ final class ToolCallLogger {
         LOG.debug("Tool call denied: {}, stack trace of the denial", tool, error);
     }
 
-    private static String oneLine(String reason) {
+    /** The failure with its stack trace, for DEBUG only: the stack trace of a call is never logged at INFO. */
+    static void failure(String tool, Throwable error) {
+        LOG.debug("Tool call failed: {}", tool, error);
+    }
+
+    static String oneLine(String reason) {
         String line = reason.replaceAll("\\s+", " ").trim();
         return line.length() > MAX_REASON ? line.substring(0, MAX_REASON) + "..." : line;
     }

@@ -102,7 +102,7 @@ class ToolCallLoggerTest {
     }
 
     @Test
-    void the_stack_trace_of_a_denial_is_logged_at_debug_on_its_own_entry() {
+    void the_stack_trace_of_a_denial_or_a_failure_is_logged_at_debug_on_its_own_entry() {
         logger.setLevel(Level.FINE);
         try {
             thenThrownBy(() -> tool("Denied").call("{}")).isInstanceOf(IllegalStateException.class);
@@ -112,21 +112,23 @@ class ToolCallLoggerTest {
         }
 
         List<LogRecord> traces = log.stream().filter(event -> event.getThrown() != null).toList();
-        then(traces).hasSize(1); // the failed call has none
-        then(traces.get(0).getLevel()).isEqualTo(Level.FINE);
+        then(traces).hasSize(2);
+        then(traces).allSatisfy(event -> then(event.getLevel()).isEqualTo(Level.FINE));
         then(traces.get(0).getMessage()).contains("Tool call denied");
         then(traces.get(0).getThrown()).hasMessageContaining("SocketPermission");
+        then(traces.get(1).getMessage()).contains("Tool call failed");
     }
 
     @Test
-    void exception_for_the_client_is_generic_and_keeps_the_cause_for_the_server() {
+    void exception_for_the_client_gives_the_reason_on_one_line_and_keeps_the_cause_for_the_server() {
         thenThrownBy(() -> tool("Denied").call("{}"))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Tool Denied: execution denied by the server's security policy")
+            .hasMessageStartingWith("Tool Denied: execution denied by the server's security policy: ")
+            .hasMessageContaining("SocketPermission")
             .hasRootCauseInstanceOf(SecurityException.class);
         thenThrownBy(() -> tool("Boom").call("{}"))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Tool Boom: execution failed");
+            .hasMessage("Tool Boom: execution failed: boom second line");
     }
 
     @Test

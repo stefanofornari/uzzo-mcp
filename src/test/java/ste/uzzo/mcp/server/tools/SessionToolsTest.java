@@ -61,6 +61,16 @@ class SessionToolsTest {
         then(sessionTools.type("S1", counter)).isNotSameAs(sessionTools.type("S2", counter));
     }
 
+    @Test
+    void two_tool_methods_of_one_class_each_get_their_own_method_and_share_the_instance() throws Exception {
+        ToolSpec first = tool("Pair", "public class Pair { int calls; public String first() { return \"first\" + (++calls); } "
+            + "public String second() { return \"second\" + (++calls); } }", "first");
+        ToolSpec second = new ToolSpec(first.jar(), first.className(), "second", "second", "second", List.of());
+
+        then(call("S1", first)).isEqualTo("first1");
+        then(call("S1", second)).isEqualTo("second2");
+    }
+
     private List<ToolSpec> jar(String jarName, java.util.Map<String, String> sources, String... toolClasses) throws Exception {
         Path jar = TestToolJars.create(tools, jarName, sources);
         return java.util.Arrays.stream(toolClasses)

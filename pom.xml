@@ -222,6 +222,8 @@
                             </descriptors>
                             <finalName>uzzo-mcp-client-${project.version}</finalName>
                             <appendAssemblyId>false</appendAssemblyId>
+                            <!-- only packed in the distribution: attached, it replaces the server jar as the main artifact -->
+                            <attach>false</attach>
                         </configuration>
                     </execution>
                     <execution>

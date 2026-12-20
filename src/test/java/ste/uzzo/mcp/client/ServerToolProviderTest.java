@@ -84,7 +84,7 @@ class ServerToolProviderTest {
             String failed = assistant(new CallingModel("Boom"), provider).chat("break it");
             String worked = assistant(new CallingModel("Echo"), provider).chat("say hello");
 
-            then(failed).contains("Tool Boom: execution failed").doesNotContain("secret internal detail");
+            then(failed).contains("Tool Boom: execution failed: secret internal detail");
             then(worked).isEqualTo("The tool said: hello from the jar");
         }
     }
@@ -112,6 +112,23 @@ class ServerToolProviderTest {
 
             then(answer).startsWith("The tool said: Tool Echo failed").contains(url);
         }
+    }
+
+    @Test
+    void errors_that_are_not_a_lost_connection_leave_the_session_open() {
+        ToolExecutionRequest request = ToolExecutionRequest.builder().id("1").name("Echo").arguments("{}").build();
+        java.net.URI endpoint = java.net.URI.create("http://localhost:1/mcp");
+        dev.langchain4j.exception.ToolExecutionException blank = new dev.langchain4j.exception.ToolExecutionException("");
+        dev.langchain4j.exception.ToolExecutionException jsonRpc = new dev.langchain4j.exception.ToolExecutionException("boom", -32000);
+        dev.langchain4j.exception.ToolExecutionException timeout = new dev.langchain4j.exception.ToolExecutionException(
+            "timed out", new java.util.concurrent.TimeoutException("60s"));
+        dev.langchain4j.exception.ToolExecutionException lost = new dev.langchain4j.exception.ToolExecutionException(
+            "failed", new java.io.IOException("Connection refused"));
+
+        then(ServerToolProvider.classify(request, endpoint, blank)).isSameAs(blank);
+        then(ServerToolProvider.classify(request, endpoint, jsonRpc)).isSameAs(jsonRpc);
+        then(ServerToolProvider.classify(request, endpoint, timeout)).isSameAs(timeout);
+        then(ServerToolProvider.classify(request, endpoint, lost)).isInstanceOf(ServerUnavailableException.class);
     }
 
     @Test

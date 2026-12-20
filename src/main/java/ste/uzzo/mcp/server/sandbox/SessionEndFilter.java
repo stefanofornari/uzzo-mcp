@@ -20,6 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 final class SessionEndFilter extends OncePerRequestFilter {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SessionEndFilter.class);
+
     static final String SESSION_HEADER = "Mcp-Session-Id";
 
     private final SessionRegistry sessions;
@@ -38,15 +40,31 @@ final class SessionEndFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        String requested = request.getHeader(SESSION_HEADER);
+        long start = System.nanoTime();
+        LOG.debug("MCP request {} session={} known={}", request.getMethod(), requested,
+            requested != null && sessions.isActive(requested));
         if ("DELETE".equals(request.getMethod())) {
+            LOG.info("MCP session {} ended by the client with DELETE", requested);
             try {
                 chain.doFilter(request, response);
             } finally {
-                sessions.end(request.getHeader(SESSION_HEADER));
+                sessions.end(requested);
             }
             return;
         }
-        chain.doFilter(request, response);
+        try {
+            chain.doFilter(request, response);
+        } catch (IOException | ServletException | RuntimeException e) {
+            LOG.warn("MCP request {} session={} failed after {}ms: {}", request.getMethod(), requested,
+                (System.nanoTime() - start) / 1_000_000, e.toString());
+            throw e;
+        }
+        if (response.getStatus() >= 400) {
+            LOG.warn("MCP request {} session={} answered with status {} after {}ms (session known={})",
+                request.getMethod(), requested, response.getStatus(), (System.nanoTime() - start) / 1_000_000,
+                requested != null && sessions.isActive(requested));
+        }
         if (response.getStatus() < 400) { // an unknown session is refused by the server: it stays unknown
             String id = request.getHeader(SESSION_HEADER);
             sessions.touch(id != null ? id : response.getHeader(SESSION_HEADER));
