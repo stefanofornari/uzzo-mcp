@@ -31,6 +31,16 @@ Revises `server/US-000020`, whose note 3 keeps tool output out of the log and le
 - **Content**: the messages as they are on the wire, in both directions; nothing is truncated or masked. Control characters (line breaks included) are escaped so every entry is one line.
 - **Failed or denied tool call**: the response logged is the one on the wire, the tool error of `transport/US-000007`; the stack trace stays in the separate DEBUG entry of `ToolCallLogger`.
 
+### Default choice in the grant dialog
+Revises `server/US-000033` (the choice of each grant of a request) and keeps `sandbox/US-000046` (the question of an expired grant) as it is for one grant. Goal: fewer clicks to answer a request, without ever allowing anything silently.
+- **Default section**: on top of the list of grants, one choice with the same items as a grant card (*Don't Allow*, *Ask me every time*, *This session*, *For 5 minutes*, *For 30 minutes*, *For 1 hour*, *For 8 hours*, *For 24 hours*). *Ask me every time* is selected when the dialog opens.
+- **Default checkbox**: each grant card has a checkbox *Default*, checked when the dialog opens. While it is checked the grant gets the choice of the Default section and the card's own choice cannot be changed.
+- **Specific choice**: when the person unchecks *Default*, the card's own choice becomes available and shows the current default value; the person can then set any of the items. Checking *Default* again makes the grant follow the Default section again.
+- **Answer**: on Grant, each grant with *Default* checked gets the decision of the Default section and each grant with it unchecked gets its own decision. Deny and closing the window refuse every grant, as today. Pressing Grant without changing anything gives every grant *Ask me every time*, as today.
+- **Later changes of the default**: changing the Default section changes only the grants whose *Default* is checked; a grant that was unchecked keeps its own choice.
+- **One grant**: a request with a single grant, and the question of an expired grant (`sandbox/US-000046`), show no Default section and no checkbox: the card has its own choice, as today.
+- **No change outside the dialog**: the decisions are still one for each grant, so the answer of the approver, the registration tool, `POST /uzzo/register` and the sandbox do not change.
+
 ## In-Scope Capabilities
 * **Distribution bundle — uzzo-llm tools JAR**:
   - [ ] Add uzzo-llm shaded JAR (classifier `all`, version 0.0.1-SNAPSHOT) as a Maven dependency with provided scope
@@ -50,6 +60,16 @@ Revises `server/US-000020`, whose note 3 keeps tool output out of the log and le
   - [ ] Document the logger and how to switch it on in `config/application.properties` and the docs, with a warning that requests and responses can hold sensitive data
   - [ ] Revise note 3 of `server/US-000020` accordingly
 
+* **Default choice in the grant dialog**:
+  - [ ] Show a Default section on top of the grants of a request with two or more grants, with the same eight items as a grant card and *Ask me every time* selected
+  - [ ] Show a checkbox *Default* on each grant card of such a request, checked when the dialog opens
+  - [ ] While *Default* is checked, give the grant the choice of the Default section and do not let the card's own choice be changed
+  - [ ] When *Default* is unchecked, enable the card's own choice with the current default value selected
+  - [ ] On Grant, answer the Default section's decision for the checked grants and each card's own decision for the unchecked ones
+  - [ ] Keep Deny and closing the window as refusing every grant, and keep Grant without changes as *Ask me every time* for every grant
+  - [ ] Show no Default section and no checkbox for a request with one grant and for the question of an expired grant
+  - [ ] Revise `server/US-000033` and its notes accordingly; check `sandbox/US-000046` still holds for one grant
+
 ## Out-of-Scope / Future Enhancements
 * **Masking or truncating messages**: they are logged as they are for now; redaction and a size limit are a later decision
 * **Correlation with the tool-layer entries**: the entries of `server/US-000020` and of the wire log are not linked by an id for now
@@ -61,6 +81,10 @@ Revises `server/US-000020`, whose note 3 keeps tool output out of the log and le
 * **GitTools remote operations**: The grants cover the environment/system properties; actual remote Git operations (fetch, pull, push) also require network grants (`https:r:/`) which are requested by agents at registration time, not configured in tool-grants.json
 * **Reloading tool-grants.json at runtime**: The file is read once at startup; reloading is out of scope
 * **Wildcard grants**: Not supported; each name must be listed explicitly
+* **Remembering choices**: the default and the specific choices are not kept between requests or sessions; every dialog starts with *Ask me every time*
+* **Defaults by kind of grant** (files, web, user info): one default for the whole request
+* **Other shortcuts** (an "apply to all" button, keyboard shortcuts, a remembered answer for an agent): not now
+* **Changes to the answer or to the sandbox**: lifetimes, limits (24 hours at most) and the registration result are not touched
 
 ## Technical Context & Infrastructure
 * **Development Toolchain**: Java 21 (LTS) + Maven + Spring Boot 4.2 + Spring AI 2.1 + Maven Assembly plugin + LangChain4j + Eclipse JGit + unix4j (all bundled in uzzo-llm shaded JAR)
@@ -72,6 +96,7 @@ Revises `server/US-000020`, whose note 3 keeps tool output out of the log and le
   - Coding Standard: `uzz/project/coding_standard.md`
   - Development Framework: `uzz/project/development_framework.md`
   - uzzo-llm requirements: `uzz/library/uzzo-llm/README.md`
+  - Dialog stories: `uzz/stories/server/US-000033/US-000033.md`, `uzz/stories/sandbox/US-000046/US-000046.md`
 
 ### Keywords
 * logging
@@ -88,3 +113,6 @@ Revises `server/US-000020`, whose note 3 keeps tool output out of the log and le
 * tool-grants
 * tool-jar
 * maven-assembly
+* default-grant
+* grant-dialog
+* approval
