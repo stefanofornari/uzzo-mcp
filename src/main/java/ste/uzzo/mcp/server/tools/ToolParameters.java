@@ -2,6 +2,7 @@ package ste.uzzo.mcp.server.tools;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.ParameterizedType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -51,7 +52,9 @@ final class ToolParameters {
                 required = annotation.required();
             }
             Class<?> type = parameter.getType();
-            parameters.add(new ToolParameter(name, description, required, type, schemaType(type)));
+            Class<?> elementType = type == List.class ? elementTypeOf(parameter) : null;
+            String schemaType = elementType == null ? schemaType(type) : "array";
+            parameters.add(new ToolParameter(name, description, required, type, elementType, schemaType));
         }
         return List.copyOf(parameters);
     }
@@ -64,12 +67,14 @@ final class ToolParameters {
         for (ToolParameter parameter : parameters) {
             ObjectNode property = properties.putObject(parameter.name());
             property.put("type", parameter.schemaType());
+            if (parameter.elementType() != null) {
+                describeValue(property.putObject("items"), parameter.elementType());
+            }
             if (!parameter.description().isBlank()) {
                 property.put("description", parameter.description());
             }
-            if (parameter.javaType() == char.class || parameter.javaType() == Character.class) {
-                property.put("minLength", 1);
-                property.put("maxLength", 1);
+            if (parameter.elementType() == null) {
+                limitCharacter(property, parameter.javaType());
             }
             if (parameter.required()) {
                 required.add(parameter.name());
@@ -77,6 +82,27 @@ final class ToolParameters {
         }
         schema.put("additionalProperties", false);
         return schema.toString();
+    }
+
+    private static void describeValue(ObjectNode node, Class<?> type) {
+        node.put("type", schemaType(type));
+        limitCharacter(node, type);
+    }
+
+    private static void limitCharacter(ObjectNode node, Class<?> type) {
+        if (type == char.class || type == Character.class) {
+            node.put("minLength", 1);
+            node.put("maxLength", 1);
+        }
+    }
+
+    private static Class<?> elementTypeOf(Parameter parameter) {
+        if (parameter.getParameterizedType() instanceof ParameterizedType generic
+                && generic.getActualTypeArguments()[0] instanceof Class<?> element) {
+            schemaType(element); // rejects unsupported elements
+            return element;
+        }
+        throw new IllegalArgumentException("unsupported parameter type " + parameter.getParameterizedType().getTypeName());
     }
 
     static Method method(Class<?> type, String methodName, List<ToolParameter> parameters) throws NoSuchMethodException {
@@ -118,6 +144,8 @@ final class ToolParameters {
                     throw new InvalidArgumentsException("missing required argument '" + parameter.name() + "'");
                 }
                 arguments[i] = primitiveDefault(types[i]);
+            } else if (parameter.elementType() != null) {
+                arguments[i] = convertList(value, parameter.elementType(), parameter.name());
             } else {
                 arguments[i] = convert(value, types[i], parameter.name());
             }
@@ -145,6 +173,21 @@ final class ToolParameters {
             return "number";
         }
         throw new IllegalArgumentException("unsupported parameter type " + type.getTypeName());
+    }
+
+    private static List<Object> convertList(JsonNode value, Class<?> elementType, String name) {
+        if (!value.isArray()) {
+            throw wrongType(name, "an array");
+        }
+        List<Object> elements = new ArrayList<>();
+        for (int i = 0; i < value.size(); i++) {
+            JsonNode element = value.get(i);
+            if (element.isNull()) {
+                throw wrongType(name + "[" + i + "]", "not null");
+            }
+            elements.add(convert(element, elementType, name + "[" + i + "]"));
+        }
+        return elements;
     }
 
     private static Object convert(JsonNode value, Class<?> type, String name) {

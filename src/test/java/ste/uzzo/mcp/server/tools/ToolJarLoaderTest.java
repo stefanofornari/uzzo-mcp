@@ -147,6 +147,64 @@ class ToolJarLoaderTest {
     }
 
     @Test
+    void list_parameter_is_exposed_as_an_array_schema_and_receives_the_elements() throws IOException {
+        TestToolJars.create(tools, "list.jar", "ListTool", """
+            import java.util.List;
+            import dev.langchain4j.agent.tool.Tool;
+            import dev.langchain4j.agent.tool.P;
+            public class ListTool {
+                @Tool(name = "Join")
+                public String run(@P(description = "the names") List<String> names, List<Integer> numbers) {
+                    return String.join(",", names) + ":" + numbers;
+                }
+            }
+            """);
+        ToolCallback tool = new ToolJarLoader(tools).load().get(0);
+
+        then(tool.getToolDefinition().inputSchema())
+            .contains("\"names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"the names\"}")
+            .contains("\"numbers\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}");
+        then(tool.call("{\"names\":[\"a\",\"b\"],\"numbers\":[1,2]}")).isEqualTo("a,b:[1, 2]");
+        then(tool.call("{\"names\":[],\"numbers\":[]}")).isEqualTo(":[]");
+    }
+
+    @Test
+    void list_argument_that_is_not_a_list_of_the_element_type_is_rejected() throws IOException {
+        TestToolJars.create(tools, "list-invalid.jar", "ListInvalidTool", """
+            import java.util.List;
+            import dev.langchain4j.agent.tool.Tool;
+            public class ListInvalidTool {
+                @Tool(name = "ListInvalid")
+                public String run(List<String> paths) { return "invoked"; }
+            }
+            """);
+        ToolCallback tool = new ToolJarLoader(tools).load().get(0);
+
+        thenThrownBy(() -> tool.call("{\"paths\":\"a\"}"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Tool ListInvalid: invalid arguments: argument 'paths' must be an array");
+        thenThrownBy(() -> tool.call("{\"paths\":[\"a\",1]}"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Tool ListInvalid: invalid arguments: argument 'paths[1]' must be string");
+    }
+
+    @Test
+    void list_of_unsupported_elements_is_not_registered() throws IOException {
+        TestToolJars.create(tools, "list-unsupported.jar", "ListUnsupportedTool", """
+            import java.util.List;
+            import dev.langchain4j.agent.tool.Tool;
+            public class ListUnsupportedTool {
+                @Tool(name = "Raw")
+                public String raw(List paths) { return ""; }
+                @Tool(name = "Nested")
+                public String nested(List<List<String>> paths) { return ""; }
+            }
+            """);
+
+        then(new ToolJarLoader(tools).load()).isEmpty();
+    }
+
+    @Test
     void optional_primitive_arguments_are_omitted_from_required_and_use_the_primitive_default() throws IOException {
         TestToolJars.create(tools, "optional.jar", "OptionalTool", """
             import dev.langchain4j.agent.tool.Tool;
