@@ -26,6 +26,8 @@
 | server/US-000033 | Decide Each Grant of a Request on Its Own | DONE |
 | server/US-000041 | Include uzzo-llm Tools in Server Distribution | TODO |
 | server/US-000045 | Log the RPC Traffic of the Server on the Wire | DONE |
+| server/US-000047 | Answer All the Grants of a Request with One Default Choice | TODO |
+| server/US-000048 | Keep the Plain Choice for a Single Grant | TODO |
 
 ## tools
 
