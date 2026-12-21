@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -30,7 +31,9 @@ import ste.lazyjava.safe.Safe;
 /**
  * What the person sees when an agent asks for grants (server/US-000027): who asks, what for in
  * plain words, what to do with each (allow it never, every time, for the session or for a
- * fixed time from 5 minutes to 24 hours: server/US-000033), and the two answers. The panel does not depend on a
+ * fixed time from 5 minutes to 24 hours: server/US-000033), and the two answers. With two or more
+ * grants there is a default choice on top and each grant follows it until the person unchecks its
+ * "Default" box and sets a choice of its own (server/US-000047). The panel does not depend on a
  * window, so it is also tested without a display. It reports the decision once.
  * <p>
  * The agent name and id come from the agent: they are shown as they are, never as markup.
@@ -71,7 +74,10 @@ final class ApprovalPanel extends JPanel implements Safe {
     private final String heading;
     private final String section;
     private final Consumer<Decisions> answer;
+    private final boolean several;
+    private final JComboBox<Choice> defaultChoice = new JComboBox<>(Choice.values());
     private final List<JComboBox<Choice>> choices = new ArrayList<>();
+    private final List<JCheckBox> followsDefault = new ArrayList<>();
     private final JButton deny = new JButton("Deny");
     private final JButton grant = new JButton("Grant");
     private boolean answered;
@@ -87,6 +93,7 @@ final class ApprovalPanel extends JPanel implements Safe {
         this.heading = heading;
         this.section = section;
         this.answer = answer;
+        this.several = request.grants().size() > 1;
         setName("approval");
         setBackground(Color.WHITE);
         setBorder(new EmptyBorder(22, 24, 20, 24));
@@ -96,6 +103,12 @@ final class ApprovalPanel extends JPanel implements Safe {
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.add(header(request));
         body.add(Box.createVerticalStrut(18));
+        if (several) {
+            body.add(sectionTitle("Default"));
+            body.add(Box.createVerticalStrut(8));
+            body.add(defaultCard());
+            body.add(Box.createVerticalStrut(18));
+        }
         body.add(sectionTitle(section));
         body.add(Box.createVerticalStrut(8));
         int number = 0;
@@ -186,7 +199,44 @@ final class ApprovalPanel extends JPanel implements Safe {
         return warning;
     }
 
-    /** The choice for one grant: what it allows and, for how long. */
+    /** The choice for every grant that follows the default (server/US-000047). */
+    private JComponent defaultCard() {
+        defaultChoice.setName("default-choice");
+        defaultChoice.setSelectedItem(Choice.ASK); // the narrowest that works: nothing is allowed silently
+        defaultChoice.addActionListener(event -> showDefault());
+
+        JPanel row = new JPanel();
+        row.setOpaque(false);
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.add(defaultChoice);
+        row.add(Box.createHorizontalStrut(10));
+        JLabel note = literal("for every grant with Default checked", "default-note");
+        note.setForeground(muted());
+        row.add(note);
+        row.add(Box.createHorizontalGlue());
+
+        Card card = new Card(new Color(0xF4F6FA), new Color(0xDDE2EC));
+        card.setName("default");
+        card.setLayout(new BorderLayout());
+        card.setBorder(new EmptyBorder(12, 14, 12, 14));
+        card.setAlignmentX(LEFT_ALIGNMENT);
+        card.add(row, BorderLayout.CENTER);
+        return card;
+    }
+
+    /** What the grants that follow the default show: the default. A grant with a choice of its own keeps it. */
+    private void showDefault() {
+        for (int i = 0; i < followsDefault.size(); i++) {
+            if (followsDefault.get(i).isSelected()) {
+                choices.get(i).setSelectedItem(defaultChoice.getSelectedItem());
+            }
+        }
+    }
+
+    /**
+     * The choice for one grant: what it allows and, for how long. With several grants it follows the
+     * default until the person unchecks "Default".
+     */
     private JComponent chooser(int number) {
         JComboBox<Choice> choice = new JComboBox<>(Choice.values());
         choice.setName("choice-" + number);
@@ -197,6 +247,21 @@ final class ApprovalPanel extends JPanel implements Safe {
         row.setOpaque(false);
         row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
         row.setAlignmentX(LEFT_ALIGNMENT);
+        if (several) {
+            JCheckBox box = new JCheckBox("Default", true);
+            box.setName("default-" + number);
+            box.setOpaque(false);
+            choice.setEnabled(false);
+            box.addActionListener(event -> {
+                choice.setEnabled(!box.isSelected());
+                if (box.isSelected()) {
+                    choice.setSelectedItem(defaultChoice.getSelectedItem());
+                }
+            });
+            followsDefault.add(box);
+            row.add(box);
+            row.add(Box.createHorizontalStrut(10));
+        }
         row.add(choice);
         row.add(Box.createHorizontalGlue());
         return row;
@@ -223,11 +288,12 @@ final class ApprovalPanel extends JPanel implements Safe {
         return row;
     }
 
-    /** The decisions the controls say: always with a limit, and never more than 24 hours. */
+    /** The decisions the controls say, with the default for the grants that follow it: always with a limit, and never more than 24 hours. */
     private Decisions chosen() {
         List<Decision> decisions = new ArrayList<>();
         for (int i = 0; i < choices.size(); i++) {
-            Choice choice = (Choice) choices.get(i).getSelectedItem();
+            boolean follows = several && followsDefault.get(i).isSelected();
+            Choice choice = (Choice) (follows ? defaultChoice : choices.get(i)).getSelectedItem();
             decisions.add(switch (choice) {
                 case DONT -> Decision.denied();
                 case ASK -> Decision.granted(Lifetime.ASK);
