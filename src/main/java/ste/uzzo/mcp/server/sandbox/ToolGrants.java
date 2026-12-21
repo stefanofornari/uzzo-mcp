@@ -18,6 +18,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import ste.lloop.Loop;
 
 /**
  * What the administrator approved for each tool in {@code config/tool-grants.json}
@@ -127,9 +128,9 @@ public final class ToolGrants {
         }
 
         Map<String, Map<String, Names>> grants = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonNode> tool : root.properties()) {
+        Loop.on(root.properties()).loop(tool -> {
             grants.put(tool.getKey(), tool(file, tool.getKey(), tool.getValue(), home));
-        }
+        });
         return new ToolGrants(grants);
     }
 
@@ -142,13 +143,13 @@ public final class ToolGrants {
             throw new ToolGrantsException(file, "the entry of '" + tool + "' must be an object keyed by resource type");
         }
         Map<String, Names> resources = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonNode> resource : node.properties()) {
+        Loop.on(node.properties()).loop(resource -> {
             String where = "'" + tool + "' / '" + resource.getKey() + "'";
             if (!RESOURCES.contains(resource.getKey())) {
                 throw new ToolGrantsException(file, "unknown resource type in " + where + ", expected one of " + new TreeSet<>(RESOURCES));
             }
             resources.put(resource.getKey(), names(file, where, resource.getKey(), resource.getValue(), home));
-        }
+        });
         return resources;
     }
 
@@ -165,7 +166,7 @@ public final class ToolGrants {
         Set<String> execute = new LinkedHashSet<>();
         List<Listed> readPaths = new ArrayList<>();
         List<Listed> writePaths = new ArrayList<>();
-        for (Map.Entry<String, JsonNode> mode : node.properties()) {
+        Loop.on(node.properties()).loop(mode -> {
             String key = mode.getKey();
             Set<String> target = jvm
                 ? ("e".equals(key) ? execute : null)
@@ -176,7 +177,7 @@ public final class ToolGrants {
             if (!mode.getValue().isArray()) {
                 throw new ToolGrantsException(file, "the names of mode '" + mode.getKey() + "' in " + where + " must be a list");
             }
-            for (JsonNode name : mode.getValue()) {
+            Loop.on(mode.getValue()).loop(name -> {
                 if (!name.isTextual() || name.asText().isBlank()) {
                     throw new ToolGrantsException(file, "a name in " + where + " must be a non-empty string");
                 }
@@ -197,8 +198,8 @@ public final class ToolGrants {
                 if (path != null) {
                     ("r".equals(key) ? readPaths : writePaths).add(path.resolved());
                 }
-            }
-        }
+            });
+        });
         return new Names(Set.copyOf(read), Set.copyOf(write), Set.copyOf(execute), List.copyOf(readPaths), List.copyOf(writePaths));
     }
 
@@ -232,7 +233,7 @@ public final class ToolGrants {
         if (!path.isAbsolute()) {
             throw new ToolGrantsException(file, problem + ": the path must be absolute or start with ~/");
         }
-        for (Path element : path) {
+        for (Path element : path) { // not Loop.on(path): that reads the lines of the file
             if (element.toString().equals("..")) {
                 throw new ToolGrantsException(file, problem + ": a .. segment is not accepted");
             }

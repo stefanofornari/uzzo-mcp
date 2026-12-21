@@ -27,6 +27,7 @@ import javax.swing.border.EmptyBorder;
 import ste.uzzo.mcp.server.sandbox.GrantDescription;
 import ste.uzzo.mcp.server.sandbox.Lifetime;
 import ste.lazyjava.safe.Safe;
+import ste.lloop.Loop;
 
 /**
  * What the person sees when an agent asks for grants (server/US-000027): who asks, what for in
@@ -111,11 +112,10 @@ final class ApprovalPanel extends JPanel implements Safe {
         }
         body.add(sectionTitle(section));
         body.add(Box.createVerticalStrut(8));
-        int number = 0;
-        for (String resource : request.grants()) {
-            body.add(card(GrantDescription.of(resource), number++));
+        Loop.on(request.grants()).loop((number, resource) -> {
+            body.add(card(GrantDescription.of(resource), number));
             body.add(Box.createVerticalStrut(8));
-        }
+        });
         add(body, BorderLayout.CENTER);
         add(buttons(), BorderLayout.SOUTH);
     }
@@ -226,11 +226,11 @@ final class ApprovalPanel extends JPanel implements Safe {
 
     /** What the grants that follow the default show: the default. A grant with a choice of its own keeps it. */
     private void showDefault() {
-        for (int i = 0; i < followsDefault.size(); i++) {
-            if (followsDefault.get(i).isSelected()) {
+        Loop.on(followsDefault).loop((i, follows) -> {
+            if (follows.isSelected()) {
                 choices.get(i).setSelectedItem(defaultChoice.getSelectedItem());
             }
-        }
+        });
     }
 
     /**

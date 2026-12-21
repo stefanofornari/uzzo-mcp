@@ -7,7 +7,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +15,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.langchain4j.agent.tool.P;
+import ste.lloop.Loop;
 
 /** Builds MCP schemas and validates JSON arguments for the simple Java types supported by tools. */
 final class ToolParameters {
@@ -28,7 +28,7 @@ final class ToolParameters {
     static List<ToolParameter> describe(Method method) {
         List<ToolParameter> parameters = new ArrayList<>();
         Set<String> names = new HashSet<>();
-        for (Parameter parameter : method.getParameters()) {
+        Loop.on(method.getParameters()).loop(parameter -> {
             P annotation = parameter.getAnnotation(P.class);
             String name = annotation != null && !annotation.name().isBlank()
                 ? annotation.name()
@@ -55,7 +55,7 @@ final class ToolParameters {
             Class<?> elementType = type == List.class ? elementTypeOf(parameter) : null;
             String schemaType = elementType == null ? schemaType(type) : "array";
             parameters.add(new ToolParameter(name, description, required, type, elementType, schemaType));
-        }
+        });
         return List.copyOf(parameters);
     }
 
@@ -64,7 +64,7 @@ final class ToolParameters {
         schema.put("type", "object");
         ObjectNode properties = schema.putObject("properties");
         var required = schema.putArray("required");
-        for (ToolParameter parameter : parameters) {
+        Loop.on(parameters).loop(parameter -> {
             ObjectNode property = properties.putObject(parameter.name());
             property.put("type", parameter.schemaType());
             if (parameter.elementType() != null) {
@@ -79,7 +79,7 @@ final class ToolParameters {
             if (parameter.required()) {
                 required.add(parameter.name());
             }
-        }
+        });
         schema.put("additionalProperties", false);
         return schema.toString();
     }
@@ -126,18 +126,15 @@ final class ToolParameters {
 
         Set<String> knownNames = new HashSet<>();
         parameters.forEach(parameter -> knownNames.add(parameter.name()));
-        Iterator<String> suppliedNames = node.fieldNames();
-        while (suppliedNames.hasNext()) {
-            String name = suppliedNames.next();
+        Loop.on(node.fieldNames()).loop(name -> {
             if (!knownNames.contains(name)) {
                 throw new InvalidArgumentsException("unexpected argument '" + name + "'");
             }
-        }
+        });
 
         Object[] arguments = new Object[parameters.size()];
         Class<?>[] types = method.getParameterTypes();
-        for (int i = 0; i < parameters.size(); i++) {
-            ToolParameter parameter = parameters.get(i);
+        Loop.on(parameters).loop((i, parameter) -> {
             JsonNode value = node.get(parameter.name());
             if (value == null || value.isNull()) {
                 if (parameter.required()) {
@@ -149,7 +146,7 @@ final class ToolParameters {
             } else {
                 arguments[i] = convert(value, types[i], parameter.name());
             }
-        }
+        });
         return arguments;
     }
 
@@ -180,13 +177,12 @@ final class ToolParameters {
             throw wrongType(name, "an array");
         }
         List<Object> elements = new ArrayList<>();
-        for (int i = 0; i < value.size(); i++) {
-            JsonNode element = value.get(i);
+        Loop.on(value).loop((i, element) -> {
             if (element.isNull()) {
                 throw wrongType(name + "[" + i + "]", "not null");
             }
             elements.add(convert(element, elementType, name + "[" + i + "]"));
-        }
+        });
         return elements;
     }
 

@@ -73,6 +73,13 @@
             <version>0.0.3</version>
         </dependency>
 
+        <!-- loops: see uzz/library/lambda-loop and the coding standard -->
+        <dependency>
+            <groupId>com.github.stefanofornari</groupId>
+            <artifactId>lambda-loop</artifactId>
+            <version>0.6.3</version>
+        </dependency>
+
         <!-- look of the approval dialog (server/US-000027); the dialog falls back to Nimbus without it -->
         <dependency>
             <groupId>com.formdev</groupId>

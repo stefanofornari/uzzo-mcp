@@ -14,6 +14,7 @@ import ste.uzzo.mcp.server.sandbox.ToolClassLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ste.lazyjava.dotenv.DotEnv;
+import ste.lloop.Loop;
 
 /**
  * The tool classes and tool instances of each MCP session (tools/US-000029). Every session gets its
@@ -89,13 +90,13 @@ final class SessionTools {
         synchronized (state) {
             state.bound.clear();
             state.instances.clear();
-            for (ToolClassLoader loader : state.loaders.values()) {
+            Loop.on(state.loaders.values()).loop(loader -> {
                 try {
                     loader.close();
                 } catch (IOException | RuntimeException e) {
                     LOG.warn("Cannot close the class loader of session {}: {}", sessionId, e.toString());
                 }
-            }
+            });
             state.loaders.clear();
         }
     }

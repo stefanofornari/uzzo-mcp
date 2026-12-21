@@ -19,6 +19,7 @@ import ste.uzzo.mcp.server.approval.GrantRequest;
 import ste.uzzo.mcp.server.sandbox.Grant;
 import ste.uzzo.mcp.server.sandbox.GrantStore;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
+import ste.lloop.Loop;
 
 /**
  * Registers an agent in an MCP session and asks the person for its grants (tools/US-000026).
@@ -77,12 +78,12 @@ public final class AgentRegistration {
         String agentId = validId(id);
         Path base = validBase(basedir);
         List<String> wanted = requested == null ? List.of() : List.copyOf(requested);
-        for (String grant : wanted) {
+        Loop.on(wanted).loop(grant -> {
             String problem = GrantSyntax.problem(grant);
             if (problem != null) {
                 throw new IllegalArgumentException(problem);
             }
-        }
+        });
 
         Decisions decisions = wanted.isEmpty() ? null : approver.decide(new GrantRequest(name, agentId, wanted));
 
@@ -90,8 +91,7 @@ public final class AgentRegistration {
             grants.revoke(sessionId);
             agents.put(sessionId, new Agent(name, agentId, base));
             List<GrantResult> results = new ArrayList<>();
-            for (int i = 0; i < wanted.size(); i++) {
-                String grant = wanted.get(i);
+            Loop.on(wanted).loop((i, grant) -> {
                 Decision decision = decisions.get(i);
                 if (decision.granted()) {
                     Grant added = grants.add(sessionId, grant, decision.lifetime(), decision.duration());
@@ -99,7 +99,7 @@ public final class AgentRegistration {
                 } else {
                     results.add(new GrantResult(grant, false, null, null));
                 }
-            }
+            });
             log(sessionId, agents.get(sessionId), results);
             listeners.forEach(listener -> listener.accept(sessionId));
             return new Result(agentId, results);
@@ -109,14 +109,14 @@ public final class AgentRegistration {
     private static void log(String sessionId, Agent agent, List<GrantResult> results) {
         LOG.info("Agent '{}' ({}) registered in session {} with base directory {}; {} grant(s) requested",
             agent.name(), agent.id(), sessionId, agent.baseDirectory(), results.size());
-        for (GrantResult result : results) {
+        Loop.on(results).loop(result -> {
             if (result.accepted()) {
                 LOG.info("Session {}: grant {} accepted, lifetime {}{}", sessionId, result.grant(), result.lifetime(),
                     result.expiresAt() == null ? "" : ", expires at " + result.expiresAt());
             } else {
                 LOG.info("Session {}: grant {} refused", sessionId, result.grant());
             }
-        }
+        });
     }
 
     private static String validId(String id) {

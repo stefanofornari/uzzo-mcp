@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 
 import ste.lazyjava.dotenv.DotEnv;
+import ste.lloop.Loop;
 
 /**
  * The constructors a tool class may have (tools/US-000029): none, a {@link DotEnv}, a {@link Path}
@@ -33,9 +34,7 @@ final class ToolConstructors {
     static Object[] arguments(Constructor<?> constructor, DotEnv dotEnv, Path baseDirectory) {
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
-        for (int i = 0; i < types.length; i++) {
-            arguments[i] = types[i] == DotEnv.class ? dotEnv : baseDirectory;
-        }
+        Loop.on(types).loop((i, type) -> arguments[i] = type == DotEnv.class ? dotEnv : baseDirectory);
         return arguments;
     }
 

@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ste.lloop.Loop;
 
 /**
  * The MCP sessions the server knows, by session id (main scope, "Session management and
@@ -81,9 +82,7 @@ public final class SessionRegistry implements AutoCloseable {
     public void end(String sessionId) {
         if (sessionId != null && lastUsed.remove(sessionId) != null) {
             removeTemporaryDirectory(sessionId);
-            for (Consumer<String> listener : endListeners) {
-                listener.accept(sessionId);
-            }
+            Loop.on(endListeners).loop(listener -> listener.accept(sessionId));
         }
     }
 

@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
 import ste.lazyjava.dotenv.DotEnv;
+import ste.lloop.Loop;
 
 /**
  * Loads tools from the jars of the tools directory.
@@ -87,13 +88,13 @@ public final class ToolJarLoader implements Safe {
         }
 
         Set<String> names = new HashSet<>();
-        for (Path jar : jarsIn(directory)) {
+        Loop.on(jarsIn(directory)).loop(jar -> {
             try {
                 loadJar(jar, tools, names);
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Skipping {}: {}", jar.getFileName(), e.toString());
             }
-        }
+        });
 
         LOG.info("Loaded {} tool(s) from {}", tools.size(), directory.toAbsolutePath());
         return tools;
@@ -116,13 +117,12 @@ public final class ToolJarLoader implements Safe {
         // each session loads the classes again in its own loader (tools/US-000029)
         try (ToolClassLoader loader = new ToolClassLoader(jar.toUri().toURL(), ToolJarLoader.class.getClassLoader());
                 JarFile jarFile = new JarFile(jar.toFile())) {
-            Enumeration<JarEntry> entries = jarFile.entries();
-            while (entries.hasMoreElements()) {
-                String entry = entries.nextElement().getName();
+            Loop.on(jarFile.entries()).loop(jarEntry -> {
+                String entry = jarEntry.getName();
                 if (isClass(entry)) {
                     loadClass(jar, loader, entry, tools, names);
                 }
-            }
+            });
         }
     }
 
