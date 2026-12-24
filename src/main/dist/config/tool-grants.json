@@ -27,7 +27,18 @@
 // uzzo-llm tools (server/US-000044, server/US-000045)
 {
   "uzzo-llm-tools.jar!ste.llm.tools.unix4j.ShellTools": {
-    "sysprops": { "r": ["line.separator", "os.name", "user.home"] }
+    "varenv": {
+      "r": [
+        "SIMPLE_BACKUP_SUFFIX"
+      ]
+    },
+    "sysprops": {
+      "r": [
+        "line.separator",
+        "os.name",
+        "user.home"
+      ]
+    }
   },
   "uzzo-llm-tools.jar!ste.llm.tools.jgit.GitTools": {
     "varenv": {
