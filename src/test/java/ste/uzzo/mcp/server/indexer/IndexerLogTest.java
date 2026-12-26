@@ -46,14 +46,15 @@ class IndexerLogTest implements IndexTestSupport {
     }
 
     @Test
-    void a_file_that_cannot_be_parsed_is_a_warning_without_its_content() throws Exception {
+    void a_file_that_fails_is_logged_without_its_content_as_debug_if_not_parsable() throws Exception {
         Path project = project(base, "viber");
         Files.writeString(project.resolve("Broken.java"), "class Broken { void x( { \"" + SECRET + "\" " + SECRET + " }");
         Files.write(project.resolve("Binary.java"), new byte[] {(byte) 0xff, (byte) 0xfe, (byte) 0xfd});
         try (LogRecorder log = new LogRecorder(Level.ALL); ProjectIndexes indexes = indexes()) {
             scanned(indexes, project);
 
-            then(log.lines()).anySatisfy(line -> then(line).startsWith("WARNING").contains("Broken.java", "cannot be parsed (line 1"));
+            then(log.lines()).anySatisfy(line -> then(line).startsWith("FINE").contains("Broken.java", "cannot be parsed (line 1"));
+            then(log.lines()).noneSatisfy(line -> then(line).startsWith("WARNING").contains("Broken.java"));
             then(log.lines()).anySatisfy(line -> then(line).startsWith("WARNING").contains("Binary.java", "not valid UTF-8"));
             then(log.lines()).anySatisfy(line -> then(line).contains("rescan ended", "failed 2"));
             then(log.lines()).noneSatisfy(line -> then(line).contains(SECRET));

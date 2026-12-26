@@ -24,6 +24,7 @@ import ste.uzzo.kb.indexer.pipeline.IndexingListener;
  */
 final class IndexerLog implements IndexingListener {
 
+    private static final String NOT_PARSED = "cannot be parsed";
     private static final Pattern POSITION = Pattern.compile("\\(line \\d+,col \\d+\\)");
 
     private final Logger log;
@@ -59,7 +60,13 @@ final class IndexerLog implements IndexingListener {
             String file = oneLine(relativePath);
             log.debug("Index of {}: {} {}", project, file, result.status());
             if (result.status() == IndexFileResult.Status.FAILED && !stopping.getAsBoolean()) {
-                log.warn("Index of {}: cannot index {}: {}", project, file, reason(error, result.reason()));
+                String reason = reason(error, result.reason());
+                // the parser refusing a file is expected and can affect many of them
+                if (reason.startsWith(NOT_PARSED)) {
+                    log.debug("Index of {}: cannot index {}: {}", project, file, reason);
+                } else {
+                    log.warn("Index of {}: cannot index {}: {}", project, file, reason);
+                }
             }
         });
     }
@@ -145,7 +152,7 @@ final class IndexerLog implements IndexingListener {
         // only the position is taken from the message, the rest may quote the file
         Matcher position = POSITION.matcher(message);
         if (position.find()) {
-            return "cannot be parsed " + position.group();
+            return NOT_PARSED + " " + position.group();
         }
         return error == null ? "cannot be indexed" : error.getClass().getSimpleName();
     }
