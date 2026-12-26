@@ -29,7 +29,7 @@ class SessionToolsTest {
     private final AgentRegistration registration =
         new AgentRegistration(request -> Decisions.denied(request), new GrantStore(Clock.systemUTC(), sessions), sessions);
     private final DotEnv dotEnv = name -> java.util.Optional.of("value of " + name);
-    private final SessionTools sessionTools = new SessionTools(dotEnv, registration, sessions);
+    private final SessionTools sessionTools = new SessionTools(dotEnv, registration, sessions, null);
 
     SessionToolsTest() {
         sessions.onEnd(sessionTools::discard);

@@ -14,6 +14,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
+import ste.uzzo.mcp.server.indexer.ProjectIndexes;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
 import ste.uzzo.mcp.server.sandbox.ToolClassLoader;
 import ste.lazyjava.safe.Safe;
@@ -65,10 +66,16 @@ public final class ToolJarLoader implements Safe {
      * registers again (tools/US-000029).
      */
     public ToolJarLoader(Path directory, SessionRegistry sessions, AgentRegistration agents, DotEnv dotEnv) {
+        this(directory, sessions, agents, dotEnv, null);
+    }
+
+    /** The indexes give the indexer tools the index of the project of their session (indexer/US-000048); null for none. */
+    public ToolJarLoader(Path directory, SessionRegistry sessions, AgentRegistration agents, DotEnv dotEnv,
+            ProjectIndexes indexes) {
         this.directory = directory;
         this.sessions = sessions;
         this.agents = agents;
-        this.sessionTools = new SessionTools(dotEnv, agents, sessions);
+        this.sessionTools = new SessionTools(dotEnv, agents, sessions, indexes);
         safe(sessions, registry -> registry.onEnd(sessionTools::discard));
         safe(agents, registration -> registration.onRegistered(sessionTools::discard));
     }

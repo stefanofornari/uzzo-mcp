@@ -118,6 +118,13 @@
             <version>${langchain4j.version}</version>
         </dependency>
 
+        <!-- The project index: the server opens and keeps it (indexer/US-000049) -->
+        <dependency>
+            <groupId>ste.ai</groupId>
+            <artifactId>uzzo-indexer</artifactId>
+            <version>0.0.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- JUnit Jupiter + AssertJ -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -127,6 +134,11 @@
                 <exclusion>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+                <!-- its org.json would shadow the one of the shaded tool jars the tests run -->
+                <exclusion>
+                    <groupId>com.vaadin.external.google</groupId>
+                    <artifactId>android-json</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
@@ -173,6 +185,25 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <id>fetch-tools-for-tests</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.github.stefanofornari</groupId>
+                                    <artifactId>uzzo-llm</artifactId>
+                                    <version>${uzzo-llm.version}</version>
+                                    <classifier>all</classifier>
+                                    <destFileName>uzzo-llm-tools.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.directory}/test-tools</outputDirectory>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>fetch-tools</id>
                         <phase>prepare-package</phase>

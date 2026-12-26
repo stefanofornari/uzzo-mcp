@@ -128,6 +128,25 @@ class ToolGrantsFileTest {
     }
 
     @Test
+    void a_tool_reads_its_declared_members_and_manages_threads_when_the_file_lists_it_for_the_tool() throws Exception {
+        grants("{ \"Reflect.jar!Reflect\": { \"jvm\": { \"e\": [\"accessDeclaredMembers\", \"modifyThread\"] } } }");
+
+        then(call(tool("Reflect", "String.class.getDeclaredMethods(); Thread.currentThread().setName(\"x\");"
+            + " java.util.concurrent.Executors.newFixedThreadPool(1).shutdown(); return \"done\";"))).isEqualTo("done");
+    }
+
+    @Test
+    void declared_members_and_thread_management_are_denied_to_a_tool_the_file_does_not_list_them_for() throws Exception {
+        grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"accessDeclaredMembers\", \"modifyThread\"] } } }");
+        String members = "try { String.class.getDeclaredMethods(); return \"read\"; } catch (SecurityException e) { return e.getMessage(); }";
+        String threads = "try { java.util.concurrent.Executors.newFixedThreadPool(1).shutdown(); return \"stopped\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        then(call(tool("Members", members))).startsWith("Denied").contains("accessDeclaredMembers");
+        then(call(tool("Threads", threads))).startsWith("Denied").contains("modifyThread");
+    }
+
+    @Test
     void the_context_class_loader_is_denied_to_a_tool_the_file_does_not_list_it_for() throws Exception {
         grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"setContextClassLoader\"] } } }");
         String guarded = "try { Thread.currentThread().setContextClassLoader(null); return \"set\"; }"

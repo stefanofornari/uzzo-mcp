@@ -8,7 +8,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+import ste.uzzo.kb.indexer.embedding.EmbeddingGenerator;
+import ste.uzzo.mcp.server.indexer.ProjectIndexes;
 import ste.uzzo.mcp.server.sandbox.SessionRegistry;
 import ste.uzzo.mcp.server.sandbox.ToolClassLoader;
 import org.slf4j.Logger;
@@ -27,6 +32,7 @@ final class SessionTools {
 
     private static final Logger LOG = LoggerFactory.getLogger(SessionTools.class);
 
+    private static final long INDEX_WAIT_SECONDS = 60;
     private static final String PROJECT_DIRECTORY_KEY = "uzzo.dirs.project";
     private static final String TEMPORARY_DIRECTORY_KEY = "uzzo.dirs.tmp";
 
@@ -46,12 +52,14 @@ final class SessionTools {
     private final DotEnv dotEnv;
     private final AgentRegistration agents;
     private final SessionRegistry sessions;
+    private final ProjectIndexes indexes;
     private final Map<String, State> states = new ConcurrentHashMap<>();
 
-    SessionTools(DotEnv dotEnv, AgentRegistration agents, SessionRegistry sessions) {
+    SessionTools(DotEnv dotEnv, AgentRegistration agents, SessionRegistry sessions, ProjectIndexes indexes) {
         this.dotEnv = dotEnv;
         this.agents = agents;
         this.sessions = sessions;
+        this.indexes = indexes;
     }
 
     /**
@@ -137,6 +145,28 @@ final class SessionTools {
             }
             return dotEnv.get(name);
         };
-        return constructor.newInstance(ToolConstructors.arguments(constructor, sessionDotEnv, base.orElse(null)));
+        ProjectIndexes.Project project = null;
+        EmbeddingGenerator embeddings = null;
+        if (ToolConstructors.needsIndex(constructor)) {
+            project = indexOf(base);
+            embeddings = indexes.embeddings(); // loaded here, by the server, not by tool code
+        }
+        return constructor.newInstance(ToolConstructors.arguments(constructor, sessionDotEnv, base.orElse(null), project, embeddings));
+    }
+
+    /** The open index of the project of the session; the tool is told to register first if there is none. */
+    private ProjectIndexes.Project indexOf(Optional<Path> base) {
+        if (base.isEmpty() || indexes == null) {
+            throw new IllegalStateException("This tool works on the index of your project: register the agent with its project first");
+        }
+        ProjectIndexes.Project project = indexes.current(base.get());
+        try {
+            return project.opened().get(INDEX_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the index of the project", e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException(project.unavailable().orElse("The index of this project is not available yet: try again shortly"), e);
+        }
     }
 }

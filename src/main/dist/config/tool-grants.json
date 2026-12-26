@@ -12,6 +12,8 @@
 // register a hook to clean up when the JVM exits, and setContextClassLoader, for libraries that start threads
 // of their own and detach them from the context class loader (JGit does it in static initializers).
 // setContextClassLoader applies to any thread the tool can reach, the calling thread of the server included.
+// accessDeclaredMembers is reflection on the declared members of classes (Lucene reads its own classes that
+// way), and modifyThread is creating, interrupting and stopping the threads of the tool's executors.
 //
 // Example:
 //
@@ -37,6 +39,34 @@
         "line.separator",
         "os.name",
         "user.home"
+      ]
+    }
+  },
+  // Names declared by @ToolResources on IndexerTools: read by Lucene and JavaParser. The jvm operations are
+  // needed by Lucene (reflection on its own classes, merge and commit threads). No fs entry: the project and its
+  // index folder are granted by the agent that registers (indexer/scope.md).
+  "uzzo-llm-tools.jar!ste.llm.tools.indexer.IndexerTools": {
+    "jvm": { "e": ["accessDeclaredMembers", "modifyThread"] },
+    "sysprops": {
+      "r": [
+        "java.vendor",
+        "java.vm.info",
+        "java.vm.name",
+        "java.vm.vendor",
+        "line.separator",
+        "lucene.cms.override_core_count",
+        "lucene.useScalarFMA",
+        "lucene.useVectorFMA",
+        "org.apache.lucene.codecs.lucene90.compressing.Lucene90CompressingStoredFieldsWriter.enableBulkMerge",
+        "org.apache.lucene.store.defaultReadAdvice",
+        "org.apache.lucene.vectorization.upperJavaFeatureVersion",
+        "os.arch",
+        "os.name",
+        "os.version",
+        "sun.arch.data.model",
+        "tests.forceintegervectors",
+        "tests.seed",
+        "tests.vectorsize"
       ]
     }
   },

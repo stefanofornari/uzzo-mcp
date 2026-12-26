@@ -148,7 +148,9 @@ public final class SandboxSecurityManager extends SecurityManager {
      *       read-write (sandbox/US-000043);</li>
      *   <li>registering and removing shutdown hooks, when the grants file lists {@code shutdownHooks} for the
      *       resource {@code jvm} of every tool on the stack (sandbox/US-000042), and setting the context class
-     *       loader of a thread, when it lists {@code setContextClassLoader};</li>
+     *       loader of a thread, when it lists {@code setContextClassLoader}, reflecting on the declared members of a
+     *       class ({@code accessDeclaredMembers}) and managing threads ({@code modifyThread}), when it lists them
+     *       (indexer/US-000048);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -189,13 +191,9 @@ public final class SandboxSecurityManager extends SecurityManager {
 
     private static final String ENVIRONMENT_PREFIX = "getenv.";
 
-    /** The name of the permission checked by {@code Runtime.addShutdownHook} and {@code removeShutdownHook}. */
-    private static final String SHUTDOWN_HOOKS = "shutdownHooks";
 
     /** The permission the JDK checks to look up the user and group that own a file (sandbox/US-000044). */
     private static final String ACCESS_USER_INFORMATION = "accessUserInformation";
-    /** The name of the permission checked by {@code Thread.setContextClassLoader}. */
-    private static final String SET_CONTEXT_CLASS_LOADER = "setContextClassLoader";
 
     /**
      * Is it the read of one environment variable, the read or write of one system property, or the
@@ -222,7 +220,7 @@ public final class SandboxSecurityManager extends SecurityManager {
             resource = "varenv";
             name = permission.getName().substring(ENVIRONMENT_PREFIX.length());
         } else if (permission instanceof RuntimePermission
-                && (SHUTDOWN_HOOKS.equals(permission.getName()) || SET_CONTEXT_CLASS_LOADER.equals(permission.getName()))) {
+                && ToolGrants.JVM_OPERATIONS.contains(permission.getName())) {
             resource = ToolGrants.JVM;
             name = permission.getName();
             execute = true;
