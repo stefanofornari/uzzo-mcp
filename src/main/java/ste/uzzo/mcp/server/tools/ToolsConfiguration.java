@@ -28,9 +28,10 @@ class ToolsConfiguration {
 
     @Bean
     ToolCallbackProvider toolJarsCallbackProvider(@Value("${uzzo.tools.dir:tools}") String toolsDirectory,
-            SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv, ToolGrants toolGrants) {
+            SessionRegistry sessions, AgentRegistration agents, DotEnv toolsDotEnv, ToolGrants toolGrants,
+            ste.uzzo.mcp.server.indexer.ProjectIndexes indexes) {
         ActiveGrants.protect(Path.of(""), Path.of(toolsDirectory)); // the server's folders, out of every tool's reach (sandbox/US-000038)
-        ToolJarLoader loader = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv);
+        ToolJarLoader loader = new ToolJarLoader(Path.of(toolsDirectory), sessions, agents, toolsDotEnv, indexes);
         List<ToolCallback> tools = loader.load();
         toolGrants.tools().stream().filter(tool -> !loader.toolClasses().contains(tool)).sorted()
             .forEach(tool -> LOG.warn("The tool grants file has an entry for {}, which no jar of {} holds", tool, toolsDirectory));
@@ -57,6 +58,15 @@ class ToolsConfiguration {
     @Bean
     AgentRegistration agentRegistration(AgentApprover approver, GrantStore grants, SessionRegistry sessions) {
         return new AgentRegistration(approver, grants, sessions);
+    }
+
+    /** The indexes of the projects of the registered agents; nothing is opened until an agent registers (indexer/US-000049). */
+    @Bean
+    ste.uzzo.mcp.server.indexer.ProjectIndexes projectIndexes(AgentRegistration registration) {
+        ste.uzzo.mcp.server.indexer.ProjectIndexes indexes = new ste.uzzo.mcp.server.indexer.ProjectIndexes(
+            ste.uzzo.kb.indexer.embedding.LangChain4jEmbeddingGenerator::new, java.time.Duration.ofSeconds(2));
+        indexes.listenTo(registration);
+        return indexes;
     }
 
     /** The tool of the server that registers an agent (tools/US-000026). */
