@@ -24,6 +24,7 @@ import ste.uzzo.kb.indexer.pipeline.IndexingListener;
  */
 final class IndexerLog implements IndexingListener {
 
+    private static final String NOT_UTF8 = "not valid UTF-8 text";
     private static final String NOT_PARSED = "cannot be parsed";
     private static final Pattern POSITION = Pattern.compile("\\(line \\d+,col \\d+\\)");
 
@@ -61,8 +62,8 @@ final class IndexerLog implements IndexingListener {
             log.debug("Index of {}: {} {}", project, file, result.status());
             if (result.status() == IndexFileResult.Status.FAILED && !stopping.getAsBoolean()) {
                 String reason = reason(error, result.reason());
-                // the parser refusing a file is expected and can affect many of them
-                if (reason.startsWith(NOT_PARSED)) {
+                // files that are not text or that the parser refuses are expected, and can be many
+                if (reason.equals(NOT_UTF8) || reason.startsWith(NOT_PARSED)) {
                     log.debug("Index of {}: cannot index {}: {}", project, file, reason);
                 } else {
                     log.warn("Index of {}: cannot index {}: {}", project, file, reason);
@@ -141,7 +142,7 @@ final class IndexerLog implements IndexingListener {
 
     private String reason(Exception error, String message) {
         if (error instanceof CharacterCodingException) {
-            return "not valid UTF-8 text";
+            return NOT_UTF8;
         }
         if (error instanceof AccessDeniedException) {
             return "access denied";
