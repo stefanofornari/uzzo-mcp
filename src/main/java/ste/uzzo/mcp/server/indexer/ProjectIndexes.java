@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
 import org.apache.lucene.index.CorruptIndexException;
+import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexFormatTooNewException;
 import org.apache.lucene.index.IndexFormatTooOldException;
 import org.apache.lucene.index.IndexWriter;
@@ -28,7 +29,6 @@ import ste.uzzo.kb.indexer.analysis.IndexAnalyzers;
 import ste.uzzo.kb.indexer.embedding.EmbeddingGenerator;
 import ste.uzzo.kb.indexer.pipeline.ExcludedPaths;
 import ste.uzzo.kb.indexer.pipeline.IndexDirectories;
-import ste.uzzo.kb.indexer.pipeline.IndexingListener;
 import ste.uzzo.kb.indexer.pipeline.RepositoryIndexer;
 import ste.uzzo.kb.indexer.pipeline.RepositoryWatcher;
 import ste.uzzo.kb.indexer.similarity.IndexSimilarities;
@@ -40,7 +40,8 @@ import ste.uzzo.kb.indexer.symbol.SymbolExtractor;
  *
  * <p>A project is opened the first time an agent registers with it: its index in
  * {@value #INDEX_FOLDER} is opened (or created), brought up to date and kept up to date by a watcher,
- * all in the background. Later registrations share what is open. Nothing is closed until {@link #close()}.
+ * all in the background. Later registrations share what is open. Nothing is closed until {@link #close()},
+ * when the server stops (indexer/US-000051). What the indexer does is logged (indexer/US-000052).
  */
 public final class ProjectIndexes implements AutoCloseable {
 
@@ -51,6 +52,7 @@ public final class ProjectIndexes implements AutoCloseable {
 
     private final Supplier<EmbeddingGenerator> loader;
     private final Duration debounce;
+    private final Logger log;
     private final Map<Path, Project> projects = new ConcurrentHashMap<>();
     private final ExecutorService background = Executors.newCachedThreadPool(task -> {
         Thread thread = new Thread(task, "project-index");
@@ -58,12 +60,18 @@ public final class ProjectIndexes implements AutoCloseable {
         return thread;
     });
     private EmbeddingGenerator embeddings;
+    private volatile boolean stopping;
 
     /**
      * @param loader loads the embedding model; called once, in the background, for all the projects
      * @param debounce how long the watcher waits for changes to settle before a pass
      */
     public ProjectIndexes(Supplier<EmbeddingGenerator> loader, Duration debounce) {
+        this(loader, debounce, LOG);
+    }
+
+    ProjectIndexes(Supplier<EmbeddingGenerator> loader, Duration debounce, Logger log) {
+        this.log = log;
         this.loader = loader;
         this.debounce = debounce;
     }
@@ -84,6 +92,9 @@ public final class ProjectIndexes implements AutoCloseable {
     }
 
     private Project create(Path root) {
+        if (stopping) {
+            throw new IllegalStateException("The server is stopping");
+        }
         Project project = new Project(root);
         background.execute(() -> start(project));
         return project;
@@ -110,11 +121,28 @@ public final class ProjectIndexes implements AutoCloseable {
         return embeddings;
     }
 
+    /**
+     * Stops the watchers, letting a pass of theirs finish, then commits and closes every index; the
+     * embedding model is released last. A first scan still running is abandoned: the next one completes it.
+     */
     @Override
     public void close() {
+        stopping = true;
         background.shutdownNow();
         projects.values().forEach(Project::close);
         projects.clear();
+        releaseEmbeddings();
+    }
+
+    private synchronized void releaseEmbeddings() {
+        if (embeddings instanceof AutoCloseable model) {
+            try {
+                model.close();
+            } catch (Exception x) {
+                log.error("Cannot release the embedding model: {}", x.toString());
+            }
+        }
+        embeddings = null;
     }
 
     private static Path canonical(Path base) {
@@ -146,7 +174,7 @@ public final class ProjectIndexes implements AutoCloseable {
             project.opened.complete(project);
         } catch (IOException | RuntimeException x) {
             project.unavailable = reasonOf(x);
-            LOG.error("Cannot open the index of {}: {}", project.root, project.unavailable, x);
+            project.log.cannotOpen(project.unavailable, x);
             project.opened.completeExceptionally(x);
             project.scanned.completeExceptionally(x);
             return;
@@ -154,16 +182,21 @@ public final class ProjectIndexes implements AutoCloseable {
         try {
             embeddings();
             project.watch(debounce);
+        } catch (IOException | RuntimeException x) {
+            project.log.cannotStart(x);
+            project.scanned.completeExceptionally(x);
+            return;
+        }
+        try {
             project.indexer.reindex(project.root);
             project.scanned.complete(null);
         } catch (IOException | RuntimeException x) {
-            LOG.error("Cannot index {}", project.root, x);
-            project.scanned.completeExceptionally(x);
+            project.scanned.completeExceptionally(x); // logged by the listener of the rescan
         }
     }
 
     /** The index of one project. */
-    public static final class Project {
+    public final class Project {
 
         private final Path root;
         private final CompletableFuture<Project> opened = new CompletableFuture<>();
@@ -172,9 +205,13 @@ public final class ProjectIndexes implements AutoCloseable {
         private volatile RepositoryIndexer indexer;
         private volatile RepositoryWatcher watcher;
         private volatile String unavailable;
+        private final IndexerLog log;
+        private Directory directory;
+        private boolean closed;
 
         private Project(Path root) {
             this.root = root;
+            this.log = new IndexerLog(ProjectIndexes.this.log, root, () -> stopping);
         }
 
         /** The canonical root of the project. */
@@ -215,48 +252,85 @@ public final class ProjectIndexes implements AutoCloseable {
             return new ExcludedPaths(List.of(root.resolve(INDEX_FOLDER)));
         }
 
-        private void open() throws IOException {
+        // open, watch and close exclude each other, so that nothing is left open behind a shutdown
+        private synchronized void open() throws IOException {
+            if (closed) {
+                throw new IllegalStateException("The server is stopping");
+            }
             Path folder = Files.createDirectories(root.resolve(INDEX_FOLDER));
             IndexWriterConfig config = new IndexWriterConfig(IndexAnalyzers.perField());
             config.setSimilarity(IndexSimilarities.perField());
-            Directory directory = IndexDirectories.open(folder);
+            Directory opening = IndexDirectories.open(folder);
+            boolean existing;
             try {
-                writer = new IndexWriter(directory, config);
+                existing = DirectoryReader.indexExists(opening);
+                writer = new IndexWriter(opening, config);
             } catch (IOException | RuntimeException x) {
-                closeQuietly(directory);
+                closeAfterFailure(opening, x);
                 throw x;
             }
             try {
                 indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new SpecSectionSplitter(),
-                    (file, error) -> LOG.warn("Cannot index {}: {}", file, error.toString()), excluded(),
-                    new IndexingListener() { });
+                    log::fileError, excluded(), log);
             } catch (IOException | RuntimeException x) {
-                closeQuietly(writer);
+                closeAfterFailure(writer, x);
+                closeAfterFailure(opening, x);
                 throw x;
             }
+            directory = opening;
+            log.opened(folder, existing);
         }
 
-        private void watch(Duration debounce) throws IOException {
-            watcher = new RepositoryWatcher(indexer, List.of(root), debounce,
-                error -> LOG.warn("Watching {} failed: {}", root, error.toString()), excluded(),
-                new IndexingListener() { });
+        private synchronized void watch(Duration debounce) throws IOException {
+            if (closed) {
+                return;
+            }
+            watcher = new RepositoryWatcher(indexer, List.of(root), debounce, log::watchingFailed, excluded(), log);
             watcher.start();
+            log.watcherStarted();
         }
 
-        private void close() {
-            closeQuietly(watcher);
-            closeQuietly(indexer);
-            closeQuietly(writer);
-        }
-
-        private void closeQuietly(java.io.Closeable closeable) {
-            try {
-                if (closeable != null) {
-                    closeable.close();
-                }
-            } catch (IOException x) {
-                LOG.warn("Cannot close the index of {}: {}", root, x.toString());
+        private synchronized void close() {
+            closed = true;
+            if (watcher != null && attempt("stop the watcher", watcher::close)) {
+                log.watcherStopped();
+            }
+            if (directory == null) {
+                return; // it never opened
+            }
+            // a scan abandoned in the middle of a write may have closed the writer already
+            if (writer.isOpen() && !attempt("commit the index", writer::commit)) {
+                attempt("roll back the index", writer::rollback);
+            }
+            boolean done = attempt("close the indexer", indexer::close);
+            done &= attempt("close the index", writer::close);
+            done &= attempt("close the index folder", directory::close);
+            if (done) {
+                log.closed();
             }
         }
+
+        private boolean attempt(String what, Step step) {
+            try {
+                step.run();
+                return true;
+            } catch (IOException | RuntimeException x) {
+                log.cannotClose(what, x);
+                return false;
+            }
+        }
+
+        private void closeAfterFailure(java.io.Closeable closeable, Exception failure) {
+            try {
+                closeable.close();
+            } catch (IOException | RuntimeException x) {
+                failure.addSuppressed(x);
+            }
+        }
+    }
+
+    /** One step of the closing of an index. */
+    private interface Step {
+        void run() throws IOException;
     }
 }

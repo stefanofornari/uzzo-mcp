@@ -83,8 +83,8 @@
 | indexer/US-000048 | Navigate the Project with the Indexer Tools | DONE |
 | indexer/US-000049 | Index a Project when Its First Agent Registers | DONE |
 | indexer/US-000050 | Get a Clear Error when the Index Is Not Available | DONE |
-| indexer/US-000051 | Close the Indexes Cleanly when the Server Stops | TODO |
-| indexer/US-000052 | See What the Indexer Is Doing in the Server Log | TODO |
+| indexer/US-000051 | Close the Indexes Cleanly when the Server Stops | WIP |
+| indexer/US-000052 | See What the Indexer Is Doing in the Server Log | WIP |
 
 ### Keywords
 - stories
