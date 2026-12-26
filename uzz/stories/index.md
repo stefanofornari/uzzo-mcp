@@ -24,9 +24,9 @@
 | server/US-000020 | Log Every Tool Call with its Outcome | DONE |
 | server/US-000027 | Ask the Person to Grant or Deny an Agent's Request | DONE |
 | server/US-000033 | Decide Each Grant of a Request on Its Own | DONE |
-| server/US-000041 | Include uzzo-llm Tools in Server Distribution | TODO |
+| server/US-000041 | Include uzzo-llm Tools in Server Distribution | DONE |
 | server/US-000045 | Log the RPC Traffic of the Server on the Wire | DONE |
-| server/US-000047 | Answer All the Grants of a Request with One Default Choice | WIP |
+| server/US-000047 | Answer All the Grants of a Request with One Default Choice | DONE |
 
 ## tools
 
@@ -59,7 +59,7 @@
 | sandbox/US-000038 | Keep the Server's Installation Folder out of Tools' Reach | DONE |
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | DONE |
 | sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | DONE |
-| sandbox/US-000042 | Let Tools Register Shutdown Hooks When the Grants File Lists Them | TODO |
+| sandbox/US-000042 | Let Tools Register Shutdown Hooks When the Grants File Lists Them | DONE |
 | sandbox/US-000043 | Let Tools Access the Files and Directories the Grants File Lists | WIP |
 | sandbox/US-000044 | Grant Tools Access to the User and Group that Own Files | DONE |
 | sandbox/US-000046 | Ask Again when a Timed Grant Has Expired | DONE |
