@@ -186,28 +186,59 @@ public final class ServerToolProvider implements ToolProvider, AutoCloseable {
     }
 
     /**
-     * A tool error the server answered (with or without a message), a JSON-RPC error or a call
-     * that timed out fails the call and leaves the session open; only a failure to reach the
-     * server is {@link ServerUnavailableException}, which makes the caller end the session.
+     * Only a failure to reach the server is {@link ServerUnavailableException}, which makes the
+     * caller end the session; anything else the server or LangChain4j reports (a tool error
+     * the server answered, invalid arguments, a JSON-RPC error, a timeout, an HTTP error
+     * status) is returned as it is: it fails the call, the model sees the message and can
+     * correct it, and the session stays open.
+     * <p>
+     * LangChain4j (langchain4j-mcp {@code DefaultMcpClient}/{@code ToolExecutionHelper})
+     * reports:
+     * <ul>
+     * <li>a result with {@code isError: true}, such as a failed input validation:
+     *     {@link McpApplicationErrorException}, or a {@link ToolExecutionException} with a
+     *     message only when the server gave none;</li>
+     * <li>a JSON-RPC error: a {@link ToolExecutionException} with the error code (invalid
+     *     parameters are a {@code ToolArgumentsException}, not a ToolExecutionException, and
+     *     never reach this method);</li>
+     * <li>a failed transport: a {@link ToolExecutionException} whose cause is the transport
+     *     error, an {@link java.io.IOException} when the connection is refused or lost, an
+     *     {@code HttpException} when the server answered with an HTTP error status, an
+     *     {@link IllegalStateException} when the transport is closed or failed.</li>
+     * </ul>
      */
     static RuntimeException classify(ToolExecutionRequest request, URI endpoint, ToolExecutionException error) {
-        if (error instanceof dev.langchain4j.mcp.client.McpApplicationErrorException
-                || isMessageOnly(error) || causedByTimeout(error)) {
+        Throwable lost = connectionFailure(error);
+        if (lost == null) {
             return error;
         }
-        Throwable root = error;
-        while (root.getCause() != null && root.getCause() != root) {
-            root = root.getCause();
-        }
-        String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
+        String reason = lost.getMessage() == null ? lost.getClass().getSimpleName() : lost.getMessage();
         return new ServerUnavailableException("Tool " + request.name() + " failed: the MCP server at " + endpoint
             + " cannot be reached (" + reason + "). It may have stopped or moved to another port.");
     }
 
-    /** LangChain4j wraps the message of an error the server answered in a plain RuntimeException. */
-    private static boolean isMessageOnly(ToolExecutionException error) {
-        Throwable cause = error.getCause();
-        return cause == null || cause.getClass() == RuntimeException.class && cause.getCause() == null;
+    /** The cause that shows the server cannot be reached, or {@code null} if the server answered. */
+    private static Throwable connectionFailure(ToolExecutionException error) {
+        if (error instanceof McpApplicationErrorException || error.errorCode() != null || causedByTimeout(error)) {
+            return null;
+        }
+        for (Throwable t = error.getCause(); t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof McpApplicationErrorException) {
+                return null;
+            }
+            if (t instanceof java.io.IOException
+                || t instanceof dev.langchain4j.exception.HttpException http && http.statusCode() == 404
+                || t instanceof IllegalStateException && isTransportFailure(t.getMessage())) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /** The messages of the IllegalStateException LangChain4j fails a call with when its transport is gone. */
+    private static boolean isTransportFailure(String message) {
+        return message != null && (message.startsWith("Operation cancelled due to transport failure")
+            || message.equals("MCP transport is closed") || message.equals("MCP client was closed"));
     }
 
     private static boolean causedByTimeout(Throwable error) {

@@ -37,9 +37,15 @@ class ServerToolProviderTest {
 
         final List<ChatRequest> requests = new ArrayList<>();
         private final String tool;
+        private final String arguments;
 
         CallingModel(String tool) {
+            this(tool, "{}");
+        }
+
+        CallingModel(String tool, String arguments) {
             this.tool = tool;
+            this.arguments = arguments;
         }
 
         @Override
@@ -48,7 +54,7 @@ class ServerToolProviderTest {
             ChatMessage last = request.messages().get(request.messages().size() - 1);
             AiMessage answer = last instanceof ToolExecutionResultMessage result
                 ? AiMessage.from("The tool said: " + result.text())
-                : AiMessage.from(ToolExecutionRequest.builder().id("call-1").name(tool).arguments("{}").build());
+                : AiMessage.from(ToolExecutionRequest.builder().id("call-1").name(tool).arguments(arguments).build());
             return ChatResponse.builder().aiMessage(answer).build();
         }
 
@@ -85,6 +91,19 @@ class ServerToolProviderTest {
             String worked = assistant(new CallingModel("Echo"), provider).chat("say hello");
 
             then(failed).contains("Tool Boom: execution failed: secret internal detail");
+            then(worked).isEqualTo("The tool said: hello from the jar");
+        }
+    }
+
+    @Test
+    void invalid_arguments_are_reported_to_the_model_as_a_tool_error_and_the_session_stays_open() throws Exception {
+        try (RunningServer server = RunningServer.start(one, "Echo")) {
+            ServerToolProvider provider = server.createProvider();
+
+            String failed = assistant(new CallingModel("Echo", "{\"path\":\"/tmp\"}"), provider).chat("bad call");
+            String worked = assistant(new CallingModel("Echo"), provider).chat("say hello");
+
+            then(failed).contains("path").doesNotContain("cannot be reached").doesNotContain(server.url());
             then(worked).isEqualTo("The tool said: hello from the jar");
         }
     }
@@ -129,6 +148,37 @@ class ServerToolProviderTest {
         then(ServerToolProvider.classify(request, endpoint, jsonRpc)).isSameAs(jsonRpc);
         then(ServerToolProvider.classify(request, endpoint, timeout)).isSameAs(timeout);
         then(ServerToolProvider.classify(request, endpoint, lost)).isInstanceOf(ServerUnavailableException.class);
+    }
+
+    @Test
+    void only_a_lost_connection_is_server_unavailable_whatever_the_wrapping() {
+        ToolExecutionRequest request = ToolExecutionRequest.builder().id("1").name("Search").arguments("{}").build();
+        java.net.URI endpoint = java.net.URI.create("http://localhost:1/mcp");
+        String validation = "Tool (Search) input validation failed: Validation failed: JSON schema validation errors: "
+            + "[: property 'path' is not defined in the schema and the schema does not allow additional properties]";
+        dev.langchain4j.exception.ToolExecutionException application =
+            new dev.langchain4j.mcp.client.McpApplicationErrorException(validation);
+        dev.langchain4j.exception.ToolExecutionException wrappedApplication = new dev.langchain4j.exception.ToolExecutionException(
+            new java.util.concurrent.CompletionException(new dev.langchain4j.mcp.client.McpApplicationErrorException(validation)));
+        dev.langchain4j.exception.ToolExecutionException wrappedMessage = new dev.langchain4j.exception.ToolExecutionException(
+            new java.util.concurrent.CompletionException(new RuntimeException(validation)));
+        dev.langchain4j.exception.ToolExecutionException httpError = new dev.langchain4j.exception.ToolExecutionException(
+            new dev.langchain4j.exception.HttpException(500, "Internal Server Error"));
+        dev.langchain4j.exception.ToolExecutionException sessionGone = new dev.langchain4j.exception.ToolExecutionException(
+            new dev.langchain4j.exception.HttpException(404, "Session expired again after reinitialization"));
+        dev.langchain4j.exception.ToolExecutionException refused = new dev.langchain4j.exception.ToolExecutionException(
+            new java.util.concurrent.CompletionException(new java.net.ConnectException("Connection refused")));
+        dev.langchain4j.exception.ToolExecutionException closed = new dev.langchain4j.exception.ToolExecutionException(
+            new IllegalStateException("Operation cancelled due to transport failure: stream closed"));
+
+        then(ServerToolProvider.classify(request, endpoint, application)).isSameAs(application);
+        then(ServerToolProvider.classify(request, endpoint, wrappedApplication)).isSameAs(wrappedApplication);
+        then(ServerToolProvider.classify(request, endpoint, wrappedMessage)).isSameAs(wrappedMessage);
+        then(ServerToolProvider.classify(request, endpoint, httpError)).isSameAs(httpError);
+        then(ServerToolProvider.classify(request, endpoint, sessionGone)).isInstanceOf(ServerUnavailableException.class);
+        then(ServerToolProvider.classify(request, endpoint, refused))
+            .isInstanceOf(ServerUnavailableException.class).hasMessageContaining("Connection refused");
+        then(ServerToolProvider.classify(request, endpoint, closed)).isInstanceOf(ServerUnavailableException.class);
     }
 
     @Test
