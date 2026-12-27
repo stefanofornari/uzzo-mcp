@@ -244,7 +244,7 @@ IndexWriterConfig config = new IndexWriterConfig(IndexAnalyzers.perField());
 config.setSimilarity(IndexSimilarities.perField());
 
 // the application opens the index and closes it when done
-try (IndexWriter writer = new IndexWriter(IndexDirectories.open(repo.resolve(".uzz-index")), config);
+try (IndexWriter writer = new IndexWriter(IndexDirectories.open(repo.resolve(".uzzo-index")), config);
      RepositoryIndexer indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new KbSectionSplitter())) {
 
     indexer.reindex(repo);  // first indexing; later calls only touch what changed

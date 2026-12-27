@@ -46,7 +46,7 @@ import ste.uzzo.kb.indexer.symbol.SymbolExtractor;
 public final class ProjectIndexes implements AutoCloseable {
 
     /** The folder of the index, in the root of the project. */
-    public static final String INDEX_FOLDER = ".uzz-index";
+    public static final String INDEX_FOLDER = ".uzzo-index";
 
     private static final Logger LOG = LoggerFactory.getLogger(ProjectIndexes.class);
 

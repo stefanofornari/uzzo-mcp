@@ -97,7 +97,7 @@ class ProjectIndexesTest {
         then(opened.scanned()).isNotDone();
         release.countDown();
         opened.scanned().get(WAIT.toSeconds(), TimeUnit.SECONDS);
-        then(project.resolve(".uzz-index")).isDirectory();
+        then(project.resolve(".uzzo-index")).isDirectory();
         then(files(opened, "Invoice.java")).isEqualTo(1);
     }
 
@@ -184,8 +184,8 @@ class ProjectIndexesTest {
         ProjectIndexes.Project opened = indexes.open(project);
         opened.scanned().get(WAIT.toSeconds(), TimeUnit.SECONDS);
 
-        then(files(opened, ".uzz-index/segments_1")).isZero();
-        then(Files.walk(project.resolve(".uzz-index")).count()).isGreaterThan(1);
+        then(files(opened, ".uzzo-index/segments_1")).isZero();
+        then(Files.walk(project.resolve(".uzzo-index")).count()).isGreaterThan(1);
     }
 
     @Test
@@ -214,11 +214,11 @@ class ProjectIndexesTest {
             request -> ste.uzzo.mcp.server.approval.Decisions.all(request, ste.uzzo.mcp.server.approval.Decision.granted(ste.uzzo.mcp.server.sandbox.Lifetime.SESSION)),
             new ste.uzzo.mcp.server.sandbox.GrantStore(clock, sessions), sessions);
         indexes.listenTo(registration);
-        then(project.resolve(".uzz-index")).doesNotExist();
+        then(project.resolve(".uzzo-index")).doesNotExist();
 
         sessions.touch("S1");
         registration.register("S1", "Coder", "7a84b3ea-eddb-11f1-ae82-976b6c1f3868", project.toString(), java.util.List.of());
-        eventually(() -> Files.isDirectory(project.resolve(".uzz-index")));
+        eventually(() -> Files.isDirectory(project.resolve(".uzzo-index")));
         sessions.end("S1");
 
         ProjectIndexes.Project opened = indexes.open(project);
@@ -236,7 +236,7 @@ class ProjectIndexesTest {
     @Test
     void an_index_locked_by_another_process_is_unavailable_with_its_reason(CapturedOutput output) throws Exception {
         Path project = project("viber");
-        Path folder = Files.createDirectories(project.resolve(".uzz-index"));
+        Path folder = Files.createDirectories(project.resolve(".uzzo-index"));
         try (IndexWriter other = new IndexWriter(IndexDirectories.open(folder), new IndexWriterConfig())) {
             ProjectIndexes.Project failed = failedOpening(project);
 
@@ -250,7 +250,7 @@ class ProjectIndexesTest {
         Path project = project("viber");
         indexes.open(project).scanned().get(WAIT.toSeconds(), TimeUnit.SECONDS);
         indexes.close();
-        try (var files = Files.list(project.resolve(".uzz-index"))) {
+        try (var files = Files.list(project.resolve(".uzzo-index"))) {
             for (Path file : files.filter(f -> f.getFileName().toString().startsWith("segments_")).toList()) {
                 Files.write(file, new byte[] {1, 2, 3, 4, 5, 6, 7, 8});
             }

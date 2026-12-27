@@ -119,7 +119,7 @@ class IndexerToolsTest {
     }
 
     private void registerWithTheGrants(String session) throws Exception {
-        register(session, "fs:r:" + project, "fs:rw:" + project.resolve(".uzz-index"));
+        register(session, "fs:r:" + project, "fs:rw:" + project.resolve(".uzzo-index"));
     }
 
     private String call(String session, String tool, String arguments) {
@@ -234,7 +234,7 @@ class IndexerToolsTest {
     @Test
     void a_project_whose_index_is_locked_gets_a_tool_error_and_the_other_projects_are_not_affected() throws Exception {
         registerWithTheGrants("S1");
-        Path locked = Files.createDirectories(work.resolve("locked").resolve(".uzz-index"));
+        Path locked = Files.createDirectories(work.resolve("locked").resolve(".uzzo-index"));
         Path lockedProject = locked.getParent().toRealPath();
         try (org.apache.lucene.index.IndexWriter other = new org.apache.lucene.index.IndexWriter(
                 ste.uzzo.kb.indexer.pipeline.IndexDirectories.open(locked), new org.apache.lucene.index.IndexWriterConfig())) {

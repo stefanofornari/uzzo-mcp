@@ -24,7 +24,7 @@ class IndexerLogTest implements IndexTestSupport {
         try (LogRecorder log = new LogRecorder(Level.INFO); ProjectIndexes indexes = indexes()) {
             scanned(indexes, project);
 
-            then(log.lines()).anySatisfy(line -> then(line).startsWith("INFO").contains("new index", name, ".uzz-index"));
+            then(log.lines()).anySatisfy(line -> then(line).startsWith("INFO").contains("new index", name, ".uzzo-index"));
             then(log.lines()).anySatisfy(line -> then(line).startsWith("INFO").contains("rescan started", name));
             then(log.lines()).anySatisfy(line -> then(line).startsWith("INFO").contains("rescan ended", name,
                 "indexed 1, unchanged 0, removed 0, ignored 0, failed 0", " ms"));
