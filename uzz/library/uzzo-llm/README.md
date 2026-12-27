@@ -235,7 +235,7 @@ import ste.uzzo.kb.indexer.pipeline.IndexDirectories;
 import ste.uzzo.kb.indexer.pipeline.RepositoryIndexer;
 import ste.uzzo.kb.indexer.pipeline.RepositoryWatcher;
 import ste.uzzo.kb.indexer.similarity.IndexSimilarities;
-import ste.uzzo.kb.indexer.spec.SpecSectionSplitter;
+import ste.uzzo.kb.indexer.section.KbSectionSplitter;
 import ste.uzzo.kb.indexer.symbol.SymbolExtractor;
 
 Path repo = Path.of("/project");
@@ -245,7 +245,7 @@ config.setSimilarity(IndexSimilarities.perField());
 
 // the application opens the index and closes it when done
 try (IndexWriter writer = new IndexWriter(IndexDirectories.open(repo.resolve(".uzz-index")), config);
-     RepositoryIndexer indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new SpecSectionSplitter())) {
+     RepositoryIndexer indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new KbSectionSplitter())) {
 
     indexer.reindex(repo);  // first indexing; later calls only touch what changed
 

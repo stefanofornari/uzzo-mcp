@@ -32,7 +32,7 @@ import ste.uzzo.kb.indexer.pipeline.IndexDirectories;
 import ste.uzzo.kb.indexer.pipeline.RepositoryIndexer;
 import ste.uzzo.kb.indexer.pipeline.RepositoryWatcher;
 import ste.uzzo.kb.indexer.similarity.IndexSimilarities;
-import ste.uzzo.kb.indexer.spec.SpecSectionSplitter;
+import ste.uzzo.kb.indexer.section.KbSectionSplitter;
 import ste.uzzo.kb.indexer.symbol.SymbolExtractor;
 
 /**
@@ -270,7 +270,7 @@ public final class ProjectIndexes implements AutoCloseable {
                 throw x;
             }
             try {
-                indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new SpecSectionSplitter(),
+                indexer = new RepositoryIndexer(writer, new SymbolExtractor(), new KbSectionSplitter(),
                     log::fileError, excluded(), log);
             } catch (IOException | RuntimeException x) {
                 closeAfterFailure(writer, x);
