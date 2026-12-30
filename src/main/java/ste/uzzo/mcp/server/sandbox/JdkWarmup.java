@@ -35,7 +35,8 @@ import java.util.stream.IntStream;
 
 /**
  * Makes the JDK initialise what harmless tool code uses most (text and date formatting, time
- * zones, regular expressions, random numbers, digests, threads, logging, records, serialization, the HTTP client),
+ * zones, regular expressions, random numbers, digests, threads, logging, GZIP compression, records, serialization,
+ * the HTTP client),
  * before the {@link SandboxSecurityManager} is installed.
  * <p>
  * The JDK reads files and properties the first time it needs them (locale data, the time zone
@@ -95,6 +96,18 @@ final class JdkWarmup {
             logger.isLoggable(Level.FINE);
             logger.log(Level.FINEST, "warm-up"); // makes the default handlers be set up before the manager is installed
             return new SimpleFormatter().format(new LogRecord(Level.INFO, "warm-up"));
+        });
+        step(() -> {
+            // compression: Deflater, Inflater and CRC32 load libzip.so in their static initialisers; a tool
+            // that is the first to use them (JGit writing objects) would be denied and leave them broken
+            java.io.ByteArrayOutputStream packed = new java.io.ByteArrayOutputStream();
+            try (java.util.zip.GZIPOutputStream out = new java.util.zip.GZIPOutputStream(packed)) {
+                out.write("warm-up".getBytes(StandardCharsets.UTF_8));
+            }
+            try (java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(
+                    new java.io.ByteArrayInputStream(packed.toByteArray()))) {
+                return in.readAllBytes();
+            }
         });
         step(() -> new Sample(1, "x") + " " + new Sample(1, "x").hashCode() + new Sample(1, "x").equals(new Sample(2, "y")));
         step(() -> Color.valueOf("RED").compareTo(Color.GREEN));

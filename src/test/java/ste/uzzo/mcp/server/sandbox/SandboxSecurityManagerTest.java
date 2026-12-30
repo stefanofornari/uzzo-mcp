@@ -80,6 +80,23 @@ class SandboxSecurityManagerTest {
         then(new Connector().connect(service.getAddress().getPort())).isEqualTo("connected");
     }
 
+    @Test
+    void tool_can_compress_and_decompress_with_gzip_streams() throws Exception {
+        // Deflater, Inflater and CRC32 load libzip.so in their static initialisers: warmed up by the server
+        ToolCallback tool = tool("GzipTool", """
+            java.io.ByteArrayOutputStream packed = new java.io.ByteArrayOutputStream();
+            try (java.util.zip.GZIPOutputStream out = new java.util.zip.GZIPOutputStream(packed)) {
+                out.write("zipped".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            try (java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(
+                    new java.io.ByteArrayInputStream(packed.toByteArray()))) {
+                return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            """);
+
+        then(tool.call("{}")).contains("zipped");
+    }
+
     // ----------------------------------------------- tool code (US-000006)
 
     @Test
