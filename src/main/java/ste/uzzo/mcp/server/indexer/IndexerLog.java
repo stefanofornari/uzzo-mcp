@@ -155,6 +155,9 @@ final class IndexerLog implements IndexingListener {
         if (position.find()) {
             return NOT_PARSED + " " + position.group();
         }
+        if (error != null && error.getClass().getSimpleName().equals("ParseProblemException")) {
+            return NOT_PARSED;
+        }
         return error == null ? "cannot be indexed" : error.getClass().getSimpleName();
     }
 
