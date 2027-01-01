@@ -24,13 +24,14 @@ Every user story **must** satisfy all six INVEST criteria:
 
 ## 2. Identifier Format
 
-Each story carries a unique identifier following the pattern:
+Each story carries a unique, qualified identifier following the pattern:
 
 ```
-[DOMAIN]/US-[NUMBER]
+[DOMAIN]/[US-ID]
 ```
 
 - `[DOMAIN]` — short, stable, domain code structure (e.g. `auth`, `billing`, `core/ui`).
+- `[US-ID]` — the story's folder and file name, formatted as `US-[NUMBER]` (e.g. `US-000001`).
 - `[NUMBER]` — zero-padded **6-digit integer**, **global** across all domains (not per-domain).
 
 **Examples**: `auth/US-000001`, `core/ui/US-000002`
@@ -59,14 +60,14 @@ uzz/stories/[DOMAIN]/[US-ID]/[US-ID].md
 **Rules:**
 - Parent directories must be created recursively before writing the file.
 - Do **not** merge multiple stories into a single file or a generic folder root.
-- Stories in the knowledge base `stories/` folder use the path `stories/[DOMAIN]/[US-ID]/[US-ID].md` and are identified by their complete relative path (e.g. `stories/authentication/US-000101/US-000101.md`).
+- Stories in the knowledge base `stories/` folder use the path `stories/[DOMAIN]/[US-ID]/[US-ID].md` and are identified by their complete relative path (e.g. `stories/auth/US-000101/US-000101.md`).
 
 ---
 
 ## 4. Standard Template
 
 ````markdown
-## [US-ID] — [Clear and Concise Title]
+## [DOMAIN]/[US-ID] — [Clear and Concise Title]
 
 ### User Story
 
@@ -77,11 +78,10 @@ SO THAT [benefit]
 ```
 
 #### Status
-[TODO | WIP | DONE | BLOCKED]
+[TODO | WIP | DONE | BLOCKED | CLOSED]
 
 #### Dependencies
-- [US-ID-1]
-- [US-ID-2]
+- [DOMAIN]/US-NNNNNN  (e.g. auth/US-000001)
 
 #### Notes
 1. Additional context and norms, implementation guidance, architectural constraints, or edge cases.
@@ -116,7 +116,7 @@ Scenario: [Edge case or error handling title]
 
 ### 5.1 Title
 - Must be clear, concise, and capture the user intent.
-- Format: `## [US-ID] — [Descriptive Title]` (e.g. `## gui/US-000001 — Enable Dark Mode for Improved User Experience`).
+- Format: `## [DOMAIN]/[US-ID] — [Descriptive Title]` (e.g. `## gui/US-000001 — Enable Dark Mode for Improved User Experience`).
 
 ### 5.2 User Story Body
 - Follow the classic `AS A / I WANT / SO THAT` format.
@@ -159,7 +159,7 @@ Scenario: [Edge case or error handling title]
 ## 6. Scope Compliance Rules
 
 - **Out-of-scope items**: Do **not** generate stories for anything explicitly listed under an "Out-of-Scope" or "Future Enhancements" heading in `scope.md`.
-- **Deferred items**: In-scope items with a deferred qualifier are still generated normally; record the qualifier in **Technical Context & Constraints**.
+- **Deferred items**: In-scope items with a deferred qualifier are still generated normally; record the qualifier in **Notes**.
 
 ---
 
@@ -181,3 +181,4 @@ After any write/update session, keep `uzz/stories/index.md` up to date:
 - One `##` section per domain.
 - Inside each section, a table: `id | title | status`.
 - New stories default to `TODO`; preserve the existing status of stories already listed.
+- The index status must mirror the story file's `#### Status` field; update both together.

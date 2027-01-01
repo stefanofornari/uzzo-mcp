@@ -2,7 +2,7 @@
 name: uzzo-init
 description: Initializes a Uzzo knowledge base by creating the uzz/ directory tree (library, project, skills, stories) and seeding its core articles and workflow skills. Use when starting a new project with Uzzo Workflow, when the user asks to set up, scaffold, initialize, or repair the uzz knowledge base, or when the uzz/ folder is missing or incomplete.
 metadata:
-  version: "20261028"
+  version: "20261228"
 ---
 
 # Skill: Initialize a Uzzo Knowledge Base
@@ -28,8 +28,10 @@ happen, not specific tool names.
    populate a file only when it is missing or empty.
 2. **Target root** — default to `uzz/` at the project root. If the user names a
    different root, use it, but keep the internal four-directory layout unchanged.
-3. **No root articles** — never place a `.md` file directly under the knowledge
-   base root. Articles belong under `library/`, `project/`, or `stories/`;
+3. **Root metadata exception** — never place articles directly under the
+   knowledge base root. The sole permitted root-level Markdown file is
+   `version.md`, which records the shipped KB version; do not create or replace
+   it manually. Articles belong under `library/`, `project/`, or `stories/`;
    skill instructions belong under `skills/`.
 4. **No invented facts** — use only project facts supplied by the user or
    already present in the repository. Keep unknown values as bracketed
@@ -41,7 +43,9 @@ happen, not specific tool names.
 6. **Canonical skills are copied, not rewritten** — never paraphrase or
    regenerate the `kb`, `scope`, `story`, `code`, or `uzzo-init` skills from
    memory. Copy the canonical files when available; otherwise create the
-   clearly-marked stubs defined in the templates reference.
+   clearly-marked stubs defined in the templates reference. The running
+   `uzzo-init` skill itself is copied from its own location and is never
+   stubbed.
 7. **One story per file** — do not create placeholder story files. A new
    `stories/` starts with only `scope.md`, `users.md`, and `index.md`; domain
    folders and `[US-ID]` folders are created later by the story skill.
@@ -49,7 +53,9 @@ happen, not specific tool names.
    until real stories exist. Never seed fake domains, story IDs, or statuses.
 9. **Conflicts stop the run** — if completing the structure would require
    changing existing content, stop, report the conflicting paths, and ask the
-   user how to proceed. Do not "fix" an existing article unasked.
+   user how to proceed. Do not "fix" an existing article unasked. Differing
+   existing skill files are not a blocking conflict: report them and leave them
+   untouched per Step 5, since no change is required.
 
 ---
 
@@ -119,6 +125,13 @@ with facts established in Step 1:
 If a file already exists, skip it. If it exists but is empty, populate it from
 the template. Every seeded article must end with `### Keywords`.
 
+### Seed the KB Version Marker
+
+Copy the canonical `uzz/version.md` resource into `<root>/version.md` when it
+is available from the `uzzo-workflow-kb` distribution. Copy it verbatim, only
+if the target does not already exist. Do not infer the KB version from the
+project's own version or edit the marker manually.
+
 ### Step 4: Seed the Stories Articles
 
 Create these files from `references/templates.md`:
@@ -141,6 +154,7 @@ Copy the canonical skill directories into `<root>/skills/`, preserving any
 ```
 skills/kb/SKILL.md
 skills/kb/references/user_story.md
+skills/kb/references/search.md
 skills/scope/SKILL.md
 skills/story/SKILL.md
 skills/code/SKILL.md
@@ -158,8 +172,9 @@ Resolve the source in this order:
    `https://github.com/stefanofornari/uzzo-workflow/tree/main/uzzo-workflow-kb/src/main/resources/uzz/skills`
    when network access is available.
 4. If none are available, create a stub `SKILL.md` for each missing workflow
-   skill using the stub template in `references/templates.md`, and clearly mark
-   the run as incomplete in the report.
+   skill other than `uzzo-init` (the skill currently running, copied from its
+   own location) using the stub template in `references/templates.md`, and
+   clearly mark the run as incomplete in the report.
 
 Copy files verbatim. Skip existing files; if an existing skill file differs from
 the canonical one, report it and leave it untouched. The shared user-story
@@ -170,15 +185,17 @@ copied, the knowledge base is incomplete.
 
 Verify before reporting:
 
-- The target root contains exactly the four required directories (plus hidden
-  entries such as `.gitkeep`); report any unexpected entries without deleting
-  them.
+- The target root contains the four required directories and may contain
+  `version.md` (plus hidden entries such as `.gitkeep`); report other unexpected
+  entries without deleting them.
 - Every empty leaf directory contains a `.gitkeep`.
-- No `.md` file sits directly under the target root.
+- No `.md` file sits directly under the target root except `version.md`.
+- If `version.md` exists, preserve it verbatim and do not add a Keywords section.
 - Every seeded article under `library/`, `project/`, and `stories/` ends with
   `### Keywords`.
-- Every directory under `skills/` contains a `SKILL.md`, and
-  `skills/kb/references/user_story.md` exists.
+- Every directory directly under `skills/` (each skill directory) contains a
+  `SKILL.md`, and both `skills/kb/references/user_story.md` and
+  `skills/kb/references/search.md` exist.
 - `stories/index.md` contains no fabricated domains or stories.
 - No existing file was modified.
 
