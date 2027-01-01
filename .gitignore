@@ -26,3 +26,5 @@ target/surefire-reports/
 
 # Generated files
 *.class
+# project search index (indexer)
+.uzzo-index/
