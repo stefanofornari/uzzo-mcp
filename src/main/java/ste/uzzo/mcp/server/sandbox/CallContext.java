@@ -23,13 +23,16 @@ public final class CallContext implements AutoCloseable {
     private final String callId;
     private final String agentName;
     private final String toolName;
+    /** The arguments of the call as the client sent them (JSON), for the audit of what it ran; null if unknown. */
+    private final String arguments;
     private final CallContext previous;
     /** What the person answered for this call, by grant (sandbox/US-000034). */
     private final ConcurrentHashMap<String, CompletableFuture<Boolean>> answers = new ConcurrentHashMap<>();
     private volatile boolean ended;
 
     private CallContext(String sessionId, String agentId, String callId, String agentName, String toolName,
-            CallContext previous) {
+            String arguments, CallContext previous) {
+        this.arguments = arguments;
         this.sessionId = sessionId;
         this.agentId = agentId;
         this.callId = callId;
@@ -48,7 +51,13 @@ public final class CallContext implements AutoCloseable {
      * the person is asked during the call (sandbox/US-000034).
      */
     public static CallContext begin(String sessionId, String agentId, String callId, String agentName, String toolName) {
-        CallContext context = new CallContext(sessionId, agentId, callId, agentName, toolName, CURRENT.get());
+        return begin(sessionId, agentId, callId, agentName, toolName, null);
+    }
+
+    /** Starts the context of a call, also with its arguments, for the warning of a Maven build (server/US-000056). */
+    public static CallContext begin(String sessionId, String agentId, String callId, String agentName, String toolName,
+            String arguments) {
+        CallContext context = new CallContext(sessionId, agentId, callId, agentName, toolName, arguments, CURRENT.get());
         CURRENT.set(context);
         return context;
     }
@@ -73,6 +82,11 @@ public final class CallContext implements AutoCloseable {
     }
 
     /** The name of the agent registered in the session, or null. */
+    /** The arguments of the call as the client sent them (JSON); null if unknown. */
+    public String arguments() {
+        return arguments;
+    }
+
     public String agentName() {
         return agentName;
     }

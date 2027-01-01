@@ -14,7 +14,7 @@ This scope opens that permission as a **grant that the person decides**, like di
 - **Only inside a tool call:** like directory and internet grants, it is judged with the call context. An operation checked on a thread with no call context (a static initializer run at startup, a thread of a library that outlives the call) finds no grant and is denied without asking (`sandbox/US-000034`, note 6).
 
 ### Decisions taken
-- It is **not** an operation of the `jvm` resource of `config/tool-grants.json`: that file keeps only `shutdownHooks`, so the administrator's file cannot bypass the person's decision. An entry added for it in the file during the investigation was removed again.
+- It is **not** an operation of the `jvm` resource of `config/tool-grants.json`: `accessUserInformation` is not among its operations (the full list of `jvm` operations is in `uzz/stories/scope.md`, "Grants catalogue"), so the administrator's file cannot bypass the person's decision. An entry added for it in the file during the investigation was removed again.
 - Other JVM permissions stay never granted (`sandbox/US-000021`, note 3): this scope adds one grant for one permission, not a general way to grant JVM permissions to agents.
 - Documentation is part of the work: the main scope, the README, `docs/client-library.md` and `src/main/docs/client-library.md` say how to request the grant and what the dialog shows. The clients (agents) are changed by their own authors to request it; the server only needs to document the grant.
 
@@ -24,7 +24,7 @@ JGit may ask for the permission outside a tool call, for example from a static i
 ## In-Scope Capabilities
 * **Registration**:
   - [ ] `userinfo:r:/` is a valid grant of a registration request (tool and HTTP); every other `userinfo` mode, target or spelling is refused with an error that names the grant, before the person is asked
-  - [ ] The error for an unknown resource lists `fs`, `http`, `https` and `userinfo`
+  - [ ] The error for an unknown resource lists `fs`, `http`, `https`, `userinfo` and `process` (`process` from `uzz/stories/server/scope.md`)
 * **Dialog**:
   - [ ] The grant is shown with its plain-words description and warning, and decided on its own with the lifetimes `ASK`, `SESSION` and `DURATION`
   - [ ] With `ASK`, the question at the time of use names the agent, the tool and what it wants
@@ -34,7 +34,7 @@ JGit may ask for the permission outside a tool call, for example from a static i
   - [ ] Every other permission stays denied as before, `RuntimePermission` ones included
 * **Documentation and client**:
   - [ ] Main scope, README, `docs/client-library.md` and `src/main/docs/client-library.md` describe the grant, its warning and how to request it
-  - [ ] The grants-file documentation says that `jvm` lists only `shutdownHooks`
+  - [ ] The grants-file documentation lists the `jvm` operations of the grants catalogue (`uzz/stories/scope.md`) and says that `accessUserInformation` is not one of them
 
 ## Out-of-Scope / Future Enhancements
 * An entry for it in `config/tool-grants.json` (the administrator's file stays for what a person cannot judge)

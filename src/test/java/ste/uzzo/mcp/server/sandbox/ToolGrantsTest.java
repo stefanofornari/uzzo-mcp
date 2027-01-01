@@ -70,6 +70,24 @@ class ToolGrantsTest {
     }
 
     @Test
+    void the_jvm_operation_processes_is_accepted() throws Exception {
+        ToolGrants grants = ToolGrants.load(file("""
+            { "my-tools.jar!com.example.ReportTool": { "jvm": { "e": ["processes"] }, "varenv": { "r": ["PATH"] } } }
+            """));
+
+        then(grants.mayExecute(TOOL, "jvm", "processes")).isTrue();
+        then(grants.mayRead(TOOL, "varenv", "PATH")).isTrue();
+    }
+
+    @Test
+    void the_jvm_operation_access_user_information_is_still_refused() throws Exception {
+        Path file = file("{ \"a.jar!B\": { \"jvm\": { \"e\": [\"accessUserInformation\"] } } }");
+
+        thenThrownBy(() -> ToolGrants.load(file)).isInstanceOf(ToolGrantsException.class)
+            .hasMessageContaining(file.toString()).hasMessageContaining("accessUserInformation");
+    }
+
+    @Test
     void a_tool_may_access_the_files_and_directories_listed_for_it() throws Exception {
         Path base = config.toRealPath();
         ToolGrants grants = ToolGrants.load(file("""

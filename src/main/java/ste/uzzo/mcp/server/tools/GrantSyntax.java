@@ -6,7 +6,8 @@ import java.util.Set;
 
 /**
  * The grants a registration may ask for: {@code fs:r|rw:<absolute directory>},
- * {@code http|https:r|w|rw:/} and {@code userinfo:r:/} (tools/US-000026, sandbox/US-000044).
+ * {@code http|https:r|w|rw:/}, {@code userinfo:r:/} and {@code process:e:mvn} (tools/US-000026,
+ * sandbox/US-000044, server/US-000053).
  */
 final class GrantSyntax {
 
@@ -53,9 +54,17 @@ final class GrantSyntax {
                     return "Invalid grant '" + grant + "': only the target / is supported for userinfo";
                 }
                 return null;
+            case "process":
+                if (!parts[1].equals("e")) {
+                    return "Invalid grant '" + grant + "': the mode of process is e";
+                }
+                if (!parts[2].equals("mvn")) {
+                    return "Invalid grant '" + grant + "': only the target mvn is supported for process";
+                }
+                return null;
             default:
                 return "Invalid grant '" + grant + "': unsupported resource '" + parts[0]
-                    + "', use fs, http, https or userinfo";
+                    + "', use fs, http, https, userinfo or process";
         }
     }
 }

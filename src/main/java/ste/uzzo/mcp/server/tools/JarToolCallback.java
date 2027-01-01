@@ -69,7 +69,7 @@ final class JarToolCallback implements ToolCallback, Safe {
 
         AgentRegistration.Agent agent = agents == null ? null : agents.agent(sessionId).orElse(null);
         try (CallContext ignored = CallContext.begin(sessionId, agent == null ? null : agent.id(),
-                UUID.randomUUID().toString(), agent == null ? null : agent.name(), name)) {
+                UUID.randomUUID().toString(), agent == null ? null : agent.name(), name, toolInput)) {
             SessionTools.Bound bound = tools.bound(sessionId, spec); // created now, for this session, in its call context
             Object[] arguments = ToolParameters.arguments(toolInput, bound.method(), spec.parameters());
             Object result = bound.method().invoke(bound.instance(), arguments);

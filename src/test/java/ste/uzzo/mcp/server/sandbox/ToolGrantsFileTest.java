@@ -128,6 +128,19 @@ class ToolGrantsFileTest {
     }
 
     @Test
+    void a_tool_overrides_the_context_class_loader_methods_when_the_file_lists_it_for_the_tool() throws Exception {
+        String override = "try { System.getSecurityManager().checkPermission("
+            + "new RuntimePermission(\"enableContextClassLoaderOverride\")); return \"done\"; }"
+            + " catch (SecurityException e) { return e.getMessage(); }";
+
+        grants("{ \"Override.jar!Override\": { \"jvm\": { \"e\": [\"enableContextClassLoaderOverride\"] } } }");
+        then(call(tool("Override", override))).isEqualTo("done");
+
+        grants("{ \"Other.jar!Other\": { \"jvm\": { \"e\": [\"enableContextClassLoaderOverride\"] } } }");
+        then(call(tool("Override", override))).startsWith("Denied").contains("enableContextClassLoaderOverride");
+    }
+
+    @Test
     void a_tool_reads_its_declared_members_and_manages_threads_when_the_file_lists_it_for_the_tool() throws Exception {
         grants("{ \"Reflect.jar!Reflect\": { \"jvm\": { \"e\": [\"accessDeclaredMembers\", \"modifyThread\"] } } }");
 

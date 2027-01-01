@@ -157,7 +157,40 @@ class AgentRegistrationTest {
     void the_error_for_an_unknown_resource_lists_the_supported_ones() {
         thenThrownBy(() -> register("S1", List.of("ftp:r:/")))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("use fs, http, https or userinfo");
+            .hasMessageContaining("use fs, http, https, userinfo or process");
+    }
+
+    @Test
+    void process_e_mvn_is_a_valid_grant_for_the_session() {
+        AgentRegistration.Result result = register("S1", List.of("process:e:mvn"));
+
+        then(result.grants().get(0).accepted()).isTrue();
+        then(result.grants().get(0).lifetime()).isEqualTo("SESSION");
+        then(has("S1", "process:e:mvn")).isTrue();
+        then(asked.get(0).grants()).containsExactly("process:e:mvn");
+    }
+
+    @Test
+    void process_e_mvn_keeps_the_lifetime_the_person_chose() {
+        for (Decision decision : List.of(Decision.granted(Lifetime.ASK), Decision.grantedFor(Duration.ofMinutes(5)))) {
+            answer = decision;
+            AgentRegistration.Result result = register("S1", List.of("process:e:mvn"));
+
+            then(result.grants().get(0).accepted()).as(decision.toString()).isTrue();
+            then(result.grants().get(0).lifetime()).as(decision.toString()).isEqualTo(decision.lifetime().name());
+        }
+    }
+
+    @Test
+    void an_invalid_process_grant_is_refused_naming_the_grant_and_the_person_is_not_asked() {
+        for (String grant : List.of("process:r:mvn", "process:rw:mvn", "process:e:bash", "process:e:/",
+                "process:e:mvn ", "process:e", "Process:e:mvn")) {
+            thenThrownBy(() -> register("S1", List.of(grant)))
+                .as(grant)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(grant);
+        }
+        then(asked).isEmpty();
     }
 
     @Test

@@ -34,7 +34,8 @@ import ste.lloop.Loop;
  * plain words, what to do with each (allow it never, every time, for the session or for a
  * fixed time from 5 minutes to 24 hours: server/US-000033), and the two answers. With two or more
  * grants there is a default choice on top and each grant follows it until the person unchecks its
- * "Default" box and sets a choice of its own (server/US-000047). The panel does not depend on a
+ * "Default" box and sets a choice of its own (server/US-000047). The Maven grant is decided like the
+ * others, with its warning on the card (server/US-000058). The panel does not depend on a
  * window, so it is also tested without a display. It reports the decision once.
  * <p>
  * The agent name and id come from the agent: they are shown as they are, never as markup.
@@ -78,7 +79,7 @@ final class ApprovalPanel extends JPanel implements Safe {
     private final boolean several;
     private final JComboBox<Choice> defaultChoice = new JComboBox<>(Choice.values());
     private final List<JComboBox<Choice>> choices = new ArrayList<>();
-    private final List<JCheckBox> followsDefault = new ArrayList<>();
+    private final List<JCheckBox> followsDefault = new ArrayList<>(); // null for a grant that never follows the default
     private final JButton deny = new JButton("Deny");
     private final JButton grant = new JButton("Grant");
     private boolean answered;
@@ -160,10 +161,12 @@ final class ApprovalPanel extends JPanel implements Safe {
         card.setBorder(new EmptyBorder(12, 14, 12, 14));
         card.setAlignmentX(LEFT_ALIGNMENT);
 
-        Color tint = description.kind() == GrantDescription.Kind.FILES ? ACCENT
-            : description.kind() == GrantDescription.Kind.USER_INFO ? new Color(0x7C4DCC) : new Color(0x1B8A5A);
-        JLabel icon = new JLabel(description.kind() == GrantDescription.Kind.FILES ? Icons.folder(26, tint)
-            : description.kind() == GrantDescription.Kind.USER_INFO ? Icons.person(26, tint) : Icons.globe(26, tint));
+        JLabel icon = new JLabel(switch (description.kind()) {
+            case FILES -> Icons.folder(26, ACCENT);
+            case USER_INFO -> Icons.person(26, new Color(0x7C4DCC));
+            case PROCESS -> Icons.warning(26, new Color(0xC2410C));
+            default -> Icons.globe(26, new Color(0x1B8A5A));
+        });
         icon.setVerticalAlignment(JLabel.TOP);
         card.add(icon, BorderLayout.WEST);
 
@@ -227,7 +230,7 @@ final class ApprovalPanel extends JPanel implements Safe {
     /** What the grants that follow the default show: the default. A grant with a choice of its own keeps it. */
     private void showDefault() {
         Loop.on(followsDefault).loop((i, follows) -> {
-            if (follows.isSelected()) {
+            if (follows != null && follows.isSelected()) {
                 choices.get(i).setSelectedItem(defaultChoice.getSelectedItem());
             }
         });
@@ -292,7 +295,7 @@ final class ApprovalPanel extends JPanel implements Safe {
     private Decisions chosen() {
         List<Decision> decisions = new ArrayList<>();
         for (int i = 0; i < choices.size(); i++) {
-            boolean follows = several && followsDefault.get(i).isSelected();
+            boolean follows = several && followsDefault.get(i) != null && followsDefault.get(i).isSelected();
             Choice choice = (Choice) (follows ? defaultChoice : choices.get(i)).getSelectedItem();
             decisions.add(switch (choice) {
                 case DONT -> Decision.denied();

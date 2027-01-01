@@ -12,6 +12,7 @@ public final class ActiveGrants {
     private static volatile GrantStore store;
     private static volatile ToolAccessApprover approver;
     private static volatile ToolGrants toolGrants;
+    private static volatile MavenExecutables mavenExecutables;
 
     private ActiveGrants() {
     }
@@ -40,7 +41,13 @@ public final class ActiveGrants {
         toolGrants = grants;
     }
 
+    /** Which executables are the Maven of a session (sandbox/US-000054); until published, none. */
+    public static void useMavenExecutables(MavenExecutables executables) {
+        mavenExecutables = executables;
+    }
+
     public static void clear() {
+        mavenExecutables = null;
         toolGrants = null;
         store = null;
         approver = null;
@@ -53,6 +60,10 @@ public final class ActiveGrants {
 
     static ToolGrants toolGrants() {
         return toolGrants;
+    }
+
+    static MavenExecutables mavenExecutables() {
+        return mavenExecutables;
     }
 
     static GrantStore get() {

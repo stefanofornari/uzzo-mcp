@@ -27,6 +27,10 @@
 | server/US-000041 | Include uzzo-llm Tools in Server Distribution | DONE |
 | server/US-000045 | Log the RPC Traffic of the Server on the Wire | DONE |
 | server/US-000047 | Answer All the Grants of a Request with One Default Choice | DONE |
+| server/US-000053 | Request and Grant Maven Builds for a Session | DONE |
+| server/US-000055 | Ship the Maven Tool with Its Grants-File Entry and Warning | DONE |
+| server/US-000056 | Warn in the Log on Every Maven Build | DONE |
+| server/US-000058 | Decide the Maven Grant Like Every Other Grant | DONE |
 
 ## tools
 
@@ -60,9 +64,11 @@
 | sandbox/US-000039 | Declare What Each Tool May Access in a Grants File | DONE |
 | sandbox/US-000040 | Let Tools Access the Values the Grants File Lists | DONE |
 | sandbox/US-000042 | Let Tools Register Shutdown Hooks When the Grants File Lists Them | DONE |
+| sandbox/US-000054 | Let the Maven Tool Start Maven Only with Both Approvals | DONE |
 | sandbox/US-000043 | Let Tools Access the Files and Directories the Grants File Lists | DONE |
 | sandbox/US-000044 | Grant Tools Access to the User and Group that Own Files | DONE |
 | sandbox/US-000046 | Ask Again when a Timed Grant Has Expired | DONE |
+| sandbox/US-000057 | Let Tools Override the Context Class Loader Methods When the Grants File Lists It | DONE |
 
 ## discovery
 

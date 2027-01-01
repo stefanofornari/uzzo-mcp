@@ -10,14 +10,18 @@ package ste.uzzo.mcp.server.sandbox;
  */
 public record GrantDescription(Kind kind, String text, String warning) {
 
-    public enum Kind { FILES, INTERNET, USER_INFO, UNKNOWN }
+    public enum Kind { FILES, INTERNET, USER_INFO, PROCESS, UNKNOWN }
 
-    /** The description of a resource such as {@code fs:rw:/dir}, {@code https:r:/} or {@code userinfo:r:/}. */
+    /** The description of a resource such as {@code fs:rw:/dir}, {@code https:r:/}, {@code userinfo:r:/} or {@code process:e:mvn}. */
     public static GrantDescription of(String resource) {
         String value = resource == null ? "" : resource;
         if (UserInfoGrant.RESOURCE.equals(value)) {
             return new GrantDescription(Kind.USER_INFO, "Look up the user and group that own files",
                 "The tool can learn the names of the users and groups that own files. It does not give access to the files.");
+        }
+        if (ProcessGrant.isMaven(value)) {
+            return new GrantDescription(Kind.PROCESS, "Run Maven builds in the project",
+                "Maven runs plugins and tests outside the sandbox: they can do anything your user can do on this computer.");
         }
         if (value.startsWith("fs:r:")) {
             return new GrantDescription(Kind.FILES, "Read files in " + value.substring("fs:r:".length()), null);

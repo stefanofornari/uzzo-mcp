@@ -124,7 +124,8 @@ public final class SandboxSecurityManager extends SecurityManager {
             if (isRestricted(permission, context) && !alwaysAllowed(permission)) {
                 // the message is the reason logged by the tool call log (server/US-000020);
                 // the client gets a generic message from the tool callback (transport/US-000007)
-                throw new SecurityException("Denied " + permission);
+                String maven = mavenReason(permission);
+                throw new SecurityException(maven.isEmpty() ? "Denied " + permission : maven);
             }
         } finally {
             checking.remove();
@@ -149,8 +150,9 @@ public final class SandboxSecurityManager extends SecurityManager {
      *   <li>registering and removing shutdown hooks, when the grants file lists {@code shutdownHooks} for the
      *       resource {@code jvm} of every tool on the stack (sandbox/US-000042), and setting the context class
      *       loader of a thread, when it lists {@code setContextClassLoader}, reflecting on the declared members of a
-     *       class ({@code accessDeclaredMembers}) and managing threads ({@code modifyThread}), when it lists them
-     *       (indexer/US-000048);</li>
+     *       class ({@code accessDeclaredMembers}) and managing threads ({@code modifyThread}) and overriding the context class loader methods of a
+     *       {@code Thread} subclass ({@code enableContextClassLoaderOverride}), when it lists them
+     *       (indexer/US-000048, sandbox/US-000057);</li>
      *   <li>the class loader and reflection permissions, only when the JDK asks (to link records,
      *       to find resource bundles), never when the tool does it directly.</li>
      * </ul>
@@ -162,6 +164,12 @@ public final class SandboxSecurityManager extends SecurityManager {
             return true;
         }
         if (permission instanceof FilePermission file) {
+            if (startsMaven(file) && missingForMaven().isEmpty()) {
+                if (file.getActions().contains("execute") && processBuilderIsStarting()) {
+                    MavenBuildLog.started(CallContext.current().orElseThrow(), file.getName()); // server/US-000056
+                }
+                return true;
+            }
             return readsClassPathFile(file) || grantedToTheAgent(file) || grantedFileByTheGrantsFile(file)
                 || readsResolverServiceFile(file);
         }
@@ -186,10 +194,106 @@ public final class SandboxSecurityManager extends SecurityManager {
         if (permission instanceof ReflectPermission && "suppressAccessChecks".equals(permission.getName())) {
             return !askedByTool(REFLECTION_APIS);
         }
+        if (permission instanceof RuntimePermission && PROCESS_PIPES.contains(permission.getName())) {
+            return jdkIsStartingAProcess() && missingForMaven().isEmpty();
+        }
         return false;
     }
 
     private static final String ENVIRONMENT_PREFIX = "getenv.";
+
+    /** The start of the reason of a denied Maven check (sandbox/US-000054). */
+    static final String MAVEN_NOT_ALLOWED = "Maven builds are not allowed in this session: ";
+
+    /**
+     * What the JDK asks for while it starts a process (sandbox/US-000054): connecting the pipes of the child and,
+     * for the first process of the JVM, creating its process reaper thread.
+     */
+    private static final Set<String> PROCESS_PIPES = Set.of(
+        "readFileDescriptor", "writeFileDescriptor", "enableContextClassLoaderOverride");
+
+    /** Is {@code ProcessBuilder.start} checking the executable, right before the process is started? */
+    private boolean processBuilderIsStarting() {
+        return STACK.walk(frames -> frames.anyMatch(frame ->
+            "java.lang.ProcessBuilder".equals(frame.getClassName()) && "start".equals(frame.getMethodName())));
+    }
+
+    /** Is the JDK starting a process ({@code ProcessImpl}), so that the permission is not asked by the tool directly? */
+    private boolean jdkIsStartingAProcess() {
+        return STACK.walk(frames -> frames.anyMatch(frame -> "java.lang.ProcessImpl".equals(frame.getClassName())));
+    }
+
+    /**
+     * Is it the check, read or start of the Maven of the running call's session (sandbox/US-000054)? Only
+     * reading and executing, of {@code mvnw} in the agent's base directory or {@code mvn} on the {@code PATH}.
+     */
+    private boolean startsMaven(FilePermission permission) {
+        MavenExecutables executables = ActiveGrants.mavenExecutables();
+        CallContext call = CallContext.current().orElse(null);
+        String name = permission.getName();
+        if (executables == null || call == null || "<<ALL FILES>>".equals(name)) {
+            return false;
+        }
+        for (String action : permission.getActions().split(",")) {
+            if (!"read".equals(action) && !"execute".equals(action)) {
+                return false;
+            }
+        }
+        try {
+            Path file = Path.of(name);
+            return executables.isMaven(call.sessionId(), file);
+        } catch (RuntimeException e) { // an invalid path
+            return false;
+        }
+    }
+
+    /**
+     * What is missing to start Maven: the {@code processes} entry of the grants file for every tool on the
+     * stack, the {@code process:e:mvn} grant of the session, or both; empty if nothing is.
+     */
+    private String missingForMaven() {
+        ToolGrants tools = ActiveGrants.toolGrants();
+        boolean listed = tools != null
+            && everyToolOnTheStackIsGranted(tool -> tools.mayExecute(tool, ToolGrants.JVM, ToolGrants.PROCESSES));
+        GrantStore grants = ActiveGrants.get();
+        CallContext call = CallContext.current().orElse(null);
+        // like every other grant of the agent: active, asked at use, or renewed when expired; the person is
+        // asked only when the grants file allows the tool to start Maven
+        boolean granted = grants != null && call != null && (listed
+            ? covered(grants, call, grant -> ProcessGrant.isMaven(grant.resource()))
+            : grants.findMatching(call, grant -> ProcessGrant.isMaven(grant.resource())).isPresent());
+        if (listed && granted) {
+            return "";
+        }
+        if (!listed && !granted) {
+            return "the grants file does not list jvm e processes for the tool, and the session has no grant "
+                + ProcessGrant.MAVEN;
+        }
+        return listed ? "the session has no grant " + ProcessGrant.MAVEN
+            : "the grants file does not list jvm e processes for the tool";
+    }
+
+    /**
+     * The reason of the denial of a check on a Maven executable, which the tool call log shows (server/US-000020):
+     * what approval is missing, not the file, because the check may only be the tool looking for {@code mvn} in
+     * a directory of the {@code PATH} where there is none. Empty when the check is not about Maven.
+     */
+    private String mavenReason(Permission permission) {
+        if (!(permission instanceof FilePermission file)) {
+            return "";
+        }
+        try {
+            MavenExecutables executables = ActiveGrants.mavenExecutables();
+            CallContext call = CallContext.current().orElse(null);
+            if (executables == null || call == null || !executables.isMaven(call.sessionId(), Path.of(file.getName()))) {
+                return "";
+            }
+        } catch (RuntimeException e) {
+            return "";
+        }
+        String missing = missingForMaven();
+        return missing.isEmpty() ? "" : MAVEN_NOT_ALLOWED + missing;
+    }
 
 
     /** The permission the JDK checks to look up the user and group that own a file (sandbox/US-000044). */

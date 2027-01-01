@@ -21,8 +21,23 @@ The uzzo-llm library provides a shaded JAR (classifier `all`) that bundles all i
 - **GitTools**: `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranchList`, `GitAdd`, `GitCommit`, `GitBranchCreate`, `GitCheckout`, `GitFetch`, `GitPull`, `GitPush`
 - **UtilTools**: `echo` tool
 - **InputTool**: `input` tool
+- **MavenTools**: `Maven` tool (see "Maven tool" below)
 
 These tools require specific environment variables and system properties to function, declared via `@ToolResources`. The server's `tool-grants.json` must grant access to these for the uzzo-llm tool classes.
+
+### Maven tool
+The `Maven` tool of uzzo-llm (`MavenTools`, `@ToolPolicy(INTERACTIVE)`, `uzz/library/uzzo-llm/README.md`, section MavenTools) runs Maven in the agent's base directory with the arguments given by the AI: the project wrapper `mvnw` if present, otherwise `mvn` from `PATH`; arguments are passed as is, without a shell; goals and arguments are not restricted; the call waits until Maven ends (no timeout) and returns `stdout`, `stderr` and `exitCode` (`127` when Maven cannot be found).
+
+> **WARNING: accepted risk.** Maven runs arbitrary code (plugins, extensions, tests and anything they start) in a child process. The `SecurityManager` only sees the JVM of the server, so the child process is **not sandboxed at all**: it can read, change and delete any file, open any network connection and start any process the operating-system user of the server can. Granting `process:e:mvn` therefore removes, for that session, every protection the sandbox gives against what the build does. This is accepted for now; isolating the build is a future enhancement.
+
+Decisions:
+- **Two locks, both required**: the grants file must list the capability for `MavenTools` (`"jvm": { "e": ["processes"] }` and `varenv` `r` for `PATH`), and the person must grant `process:e:mvn`. Either missing means the tool is denied.
+- **Grant `process:e:mvn`**: requested by the agent in its grants list at registration (tool and `POST /uzzo/register`), like the other grants (`resource:mode:target`, resource `process`, mode `e` for execute, target `mvn`). It allows tool code to start only the Maven executable of the call (the project's `mvnw` in the base directory, or `mvn` found on `PATH`), nothing else.
+- **Like every other grant** (`server/US-000058`, which replaces the session-only choice of `server/US-000053`): in the dialog the grant offers the same choices as the others (*Don't Allow*, *Ask me every time*, *This session*, the durations) and follows the Default section; with *Ask me every time* the person is asked at each call that starts Maven (`sandbox/US-000034`), and an expired timed grant is asked again (`sandbox/US-000046`). It is shown with the dialog text "Run Maven builds in the project" and the warning "Maven runs plugins and tests outside the sandbox: they can do anything your user can do on this computer." Without a display it is denied.
+- **`jvm` operations**: this scope adds `processes` to the `jvm` resource of the grants file (the full list of `jvm` operations is in `uzz/stories/scope.md`, "Grants catalogue"); a name not in the catalogue, `accessUserInformation` included (a person's grant, `userinfo:r:/`, `uzz/stories/sandbox/scope.md`), is refused when the file is read. `processes` is the only one that also needs a person's grant (`process:e:mvn`); the others come from the file alone. Process execution stays never granted for every tool not listed with it, and for a listed tool in a session without the grant.
+- **What the build gets**: the full environment of the server, no timeout, no restriction on goals, as uzzo-llm does it.
+- **Log**: every call of `Maven` logs a WARN line, before Maven starts, with the agent name and id, the session id, the base directory and the arguments, saying that the build runs outside the sandbox; the outcome is logged as for every tool (`server/US-000020`). A denied call is logged with its reason (missing grant or grants-file entry).
+- **Documentation**: the server `README.md` gets a section on the `Maven` tool with the same warning, the grants-file entry and the grant to request; `config/tool-grants.json` carries the entry with a comment repeating the warning.
 
 ### RPC wire log
 Revises `server/US-000020`, whose note 3 keeps tool output out of the log and leaves open whether to log parameters. `US-000020` logs the outcome of a call at the tool layer; this feature logs at the transport layer what the server receives from the wire and what it puts on it, for every RPC activity and not only for tool calls: all the MCP messages (initialize, `tools/list`, `tools/call`, notifications, session `DELETE`) and the registration of an agent over HTTP (`transport/US-000030`), to see what a client asked and what it got back.
@@ -52,6 +67,19 @@ Revises `server/US-000033` (the choice of each grant of a request) and keeps `sa
     - GitTools: varenv `r` for `GIT_TRACE_PERFORMANCE`, `GIT_CONFIG_NOSYSTEM`, `XDG_CONFIG_HOME`, `PATH`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `HOMESHARE`, `GIT_HTTP_USER_AGENT`; sysprops `r` for `user.home`, `os.name`, `java.vendor`, `java.version`, `native.encoding`, `REVWALK_USE_PRIORITY_QUEUE`, `org.eclipse.jgit.util.sha1.implementation`, `org.eclipse.jgit.util.sha1.detectCollision`, `jgit.fs.debug`, `java.library.path`, `jgit.usecygpath`, `http.maxRedirects`, `https.protocols`; fs `r` for `~/.gitconfig`, `~/.config/git/`; fs `rw` for `~/.config/jgit/`, where JGit saves its filesystem timestamp measurements (sandbox/US-000043)
   - [ ] Verify the grants file is valid JSON with comments and loads at server startup
 
+* **Maven tool**:
+  - [ ] Ship `MavenTools` with the uzzo-llm tools jar and list it in `config/tool-grants.json` with `"jvm": { "e": ["processes"] }` and `varenv` `r` for `PATH`, with a warning comment
+  - [ ] Accept `processes` as an operation of the `jvm` resource of the grants file, next to the existing ones; keep refusing names not in the grants catalogue
+  - [ ] Add `process` to the resources named by the error for an unknown resource at registration
+  - [ ] Update the grants-file documentation (README, `config/tool-grants.json` comments) to list the three `jvm` operations
+  - [ ] Accept the grant `process:e:mvn` at registration (tool and `POST /uzzo/register`), and refuse other `process` targets and modes
+  - [ ] Allow tool code to start the Maven executable (`mvnw` in the base directory or `mvn` on `PATH`) only when the session holds `process:e:mvn` and the grants file lists `processes` for the tool class; deny otherwise and log the reason
+  - [ ] Show `process:e:mvn` in the grant dialog with its text and warning, offering only *Don't Allow* and *This session*, with no *Default* checkbox
+  - [ ] Offer the same choices for `process:e:mvn` as for the other grants, with the *Default* checkbox, and keep the lifetime chosen (`server/US-000058`)
+  - [ ] Ask the person at each call that starts Maven when `process:e:mvn` is *Ask me every time*, and ask to renew it when a timed grant has expired
+  - [ ] Log a WARN line on every `Maven` call, before Maven starts, with agent, session, base directory and arguments, stating that the build runs outside the sandbox
+  - [ ] Document the tool, the grant, the grants-file entry and the warning in `README.md`
+
 * **RPC wire log**:
   - [ ] Log at DEBUG, on the logger `ste.uzzo.mcp.server.rpc`, every message received on the MCP endpoint and on the registration endpoint as it is (HTTP method, session id, JSON-RPC body)
   - [ ] Log at DEBUG every message sent on them, SSE events included, with the HTTP status and the session id, whatever its outcome (result, tool error, JSON-RPC error, refusal of an unknown session)
@@ -71,6 +99,9 @@ Revises `server/US-000033` (the choice of each grant of a request) and keeps `sa
   - [ ] Revise `server/US-000033` and its notes accordingly; check `sandbox/US-000046` still holds for one grant
 
 ## Out-of-Scope / Future Enhancements
+* **Sandboxing the Maven build**: containers, OS-level isolation, a separate user, a cleaned environment, a timeout or blocked goals/plugins are not provided; the build runs with the server user's rights (accepted risk)
+* **Other executables**: `process` grants for anything but `mvn`, and running Maven without the grant
+* **Streaming Maven output while it runs** or cancelling a running build
 * **Masking or truncating messages**: they are logged as they are for now; redaction and a size limit are a later decision
 * **Correlation with the tool-layer entries**: the entries of `server/US-000020` and of the wire log are not linked by an id for now
 * **Separate log file, rotation or retention for the wire log**: it goes wherever the server log goes
@@ -116,3 +147,8 @@ Revises `server/US-000033` (the choice of each grant of a request) and keeps `sa
 * default-grant
 * grant-dialog
 * approval
+* maven
+* maven-tools
+* process-execution
+* process-grant
+* accepted-risk

@@ -23,6 +23,12 @@
             <outputDirectory>tools</outputDirectory>
             <fileMode>0644</fileMode>
         </file>
+        <!-- the documentation, with the warning about the Maven tool (server/US-000055) -->
+        <file>
+            <source>README.md</source>
+            <outputDirectory>.</outputDirectory>
+            <fileMode>0644</fileMode>
+        </file>
         <!-- the client library jar, built by the client assembly -->
         <file>
             <source>target/uzzo-mcp-client-${project.version}.jar</source>

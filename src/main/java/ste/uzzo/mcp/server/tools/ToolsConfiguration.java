@@ -57,7 +57,11 @@ class ToolsConfiguration {
 
     @Bean
     AgentRegistration agentRegistration(AgentApprover approver, GrantStore grants, SessionRegistry sessions) {
-        return new AgentRegistration(approver, grants, sessions);
+        AgentRegistration registration = new AgentRegistration(approver, grants, sessions);
+        // the Maven a session may start: mvnw in its agent's base directory, or mvn on the PATH (sandbox/US-000054)
+        ActiveGrants.useMavenExecutables(ste.uzzo.mcp.server.sandbox.MavenExecutables.of(
+            session -> registration.agent(session).map(AgentRegistration.Agent::baseDirectory)));
+        return registration;
     }
 
     /** The indexes of the projects of the registered agents; nothing is opened until an agent registers (indexer/US-000049). */

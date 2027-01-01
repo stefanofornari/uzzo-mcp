@@ -25,7 +25,7 @@ import ste.lloop.Loop;
  * (sandbox/US-000039): per tool ({@code <jar>!<class>}), per resource type, the names it may
  * read ({@code r}) or read and write ({@code rw}, which includes read). The resource {@code jvm}
  * lists the JVM-wide operations the tool may execute ({@code e}), such as {@code shutdownHooks}, {@code setContextClassLoader},
- * {@code accessDeclaredMembers} and {@code modifyThread} (sandbox/US-000042, indexer/US-000048). The resource {@code fs} lists files and directories the tool may read
+ * {@code accessDeclaredMembers}, {@code modifyThread} and {@code enableContextClassLoaderOverride} (sandbox/US-000042, indexer/US-000048, sandbox/US-000057). The resource {@code fs} lists files and directories the tool may read
  * ({@code r}) or read and write ({@code rw}): a name with a trailing {@code /} is a directory, covering
  * everything under it, otherwise it is exactly that file; a name is an absolute path or starts with
  * {@code ~/}, which is replaced by the home directory when the file is read (sandbox/US-000043).
@@ -42,11 +42,16 @@ public final class ToolGrants {
     /** The resource whose names are operations, granted with the mode {@code e}. */
     public static final String JVM = "jvm";
 
+    /** The {@code jvm} operation that, with the session grant {@code process:e:mvn}, lets a tool start Maven (sandbox/US-000054). */
+    public static final String PROCESSES = "processes";
+
     /** The resource whose names are files (no trailing {@code /}) and directories (trailing {@code /}). */
     public static final String FS = "fs";
 
     /** The operations the resource {@code jvm} may list. */
-    public static final Set<String> JVM_OPERATIONS = Set.of("shutdownHooks", "setContextClassLoader", "accessDeclaredMembers", "modifyThread");
+    public static final Set<String> JVM_OPERATIONS = Set.of(
+        "shutdownHooks", "setContextClassLoader", "accessDeclaredMembers", "modifyThread", "enableContextClassLoaderOverride",
+        ToolGrants.PROCESSES);
 
     /** No grants at all. */
     public static final ToolGrants NONE = new ToolGrants(Map.of());

@@ -241,4 +241,59 @@ class ApprovalPanelTest {
         then(defaultBox(panel, 0)).isNull();
         then(labels(combo(panel, "choice-0"))).containsExactlyElementsOf(ITEMS);
     }
+
+    private ApprovalPanel panel(String... resources) {
+        return new ApprovalPanel(new GrantRequest("UzzoCoder", "id", List.of(resources)), answer::set);
+    }
+
+    @Test
+    void a_maven_grant_offers_the_same_choices_as_the_others_and_follows_the_default() {
+        ApprovalPanel panel = panel("fs:rw:/project", "process:e:mvn");
+
+        then(labels(combo(panel, "choice-1"))).containsExactlyElementsOf(ITEMS);
+        then(combo(panel, "choice-1").getSelectedItem()).isEqualTo(ApprovalPanel.Choice.ASK);
+        then(defaultBox(panel, 1)).isNotNull();
+        then(defaultBox(panel, 0)).isNotNull();
+    }
+
+    @Test
+    void a_maven_grant_shows_its_description_and_warning() {
+        ApprovalPanel panel = panel("process:e:mvn");
+
+        then(find(panel, "grant-text-0", javax.swing.JTextArea.class).getText()).isEqualTo("Run Maven builds in the project");
+        then(find(panel, "grant-warning-text-0", javax.swing.JTextArea.class).getText())
+            .isEqualTo("Maven runs plugins and tests outside the sandbox: they can do anything your user can do on this computer.");
+    }
+
+    @Test
+    void granting_without_touching_the_maven_grant_asks_every_time() {
+        ApprovalPanel panel = panel("fs:rw:/project", "process:e:mvn");
+
+        press(panel, "grant");
+
+        then(answer.get().grants()).containsExactly(Decision.granted(Lifetime.ASK), Decision.granted(Lifetime.ASK));
+    }
+
+    @Test
+    void the_maven_grant_follows_the_default() {
+        ApprovalPanel panel = panel("fs:rw:/project", "process:e:mvn");
+
+        combo(panel, "default-choice").setSelectedItem(ApprovalPanel.Choice.HOURS_24);
+        then(combo(panel, "choice-1").getSelectedItem()).isEqualTo(ApprovalPanel.Choice.HOURS_24);
+        press(panel, "grant");
+
+        then(answer.get().grants())
+            .containsExactly(Decision.grantedFor(Duration.ofHours(24)), Decision.grantedFor(Duration.ofHours(24)));
+    }
+
+    @Test
+    void the_maven_grant_for_this_session() {
+        ApprovalPanel panel = panel("fs:rw:/project", "process:e:mvn");
+
+        defaultBox(panel, 1).doClick();
+        combo(panel, "choice-1").setSelectedItem(ApprovalPanel.Choice.SESSION);
+        press(panel, "grant");
+
+        then(answer.get().grants()).containsExactly(Decision.granted(Lifetime.ASK), Decision.granted(Lifetime.SESSION));
+    }
 }

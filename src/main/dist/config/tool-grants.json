@@ -14,6 +14,10 @@
 // setContextClassLoader applies to any thread the tool can reach, the calling thread of the server included.
 // accessDeclaredMembers is reflection on the declared members of classes (Lucene reads its own classes that
 // way), and modifyThread is creating, interrupting and stopping the threads of the tool's executors.
+// enableContextClassLoaderOverride lets a tool create Thread subclasses that override getContextClassLoader or
+// setContextClassLoader (Maven's launcher does it).
+// processes lets a tool start Maven (mvnw in the agent's base directory or mvn on the PATH), and only in a
+// session that also holds the person's grant process:e:mvn; no other executable is ever started.
 //
 // Example:
 //
@@ -71,6 +75,14 @@
     }
   },
   "uzzo-llm-tools.jar!ste.llm.tools.jgit.GitTools": {
+    // JGit measures the timestamp resolution of the file system the first time it checks whether a file
+    // changed (FS.FileStoreAttributes, reached for example by listing branches), with
+    // CompletableFuture.supplyAsync on the JDK common ForkJoinPool. When the pool has no idle worker it
+    // creates one, an InnocuousForkJoinWorkerThread, which overrides the context class loader methods
+    // (enableContextClassLoaderOverride) and sets its context class loader (setContextClassLoader) while the
+    // Git tool is on the stack. Idle workers exit after a while, so any Git tool may be the one that creates
+    // the next worker (sandbox/US-000057).
+    "jvm": { "e": ["enableContextClassLoaderOverride", "setContextClassLoader"] },
     "varenv": {
       "r": [
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -115,7 +127,19 @@
     // The configuration JGit reads: the user's git config and its XDG directory (config, ignore, attributes).
     // JGit also keeps its own directory, where it saves the filesystem timestamp measurements, so that one is
     // read-write. System-wide config is found by running git, which tools cannot do, and ~/.ssh and
-    // credential files are deliberately not listed.
+    // credential files are deliberately not listed
     "fs": { "r": ["~/.config/git/", "~/.gitconfig", "~/.smartgit-ai", "~/.gitignore_global"], "rw": ["~/.config/jgit/"] }
+  },
+  // WARNING: Maven builds run outside the sandbox. Once started, Maven and everything it runs (plugins,
+  // extensions, tests) are a separate process that the SecurityManager cannot restrict: they can do anything
+  // the user running the server can do, with the full environment of the server, no timeout and any goals.
+  // This entry alone starts nothing: the session must also hold the grant process:e:mvn, which the person
+  // decides like the other grants of an agent. Remove this entry to disable Maven builds for every agent.
+  // PATH is read to find mvn when the project has no mvnw (sandbox/US-000054, server/US-000055).
+  // enableContextClassLoaderOverride and setContextClassLoader: reading the build output starts the threads
+  // of the JDK common ForkJoinPool, which override and set their context class loader (sandbox/US-000057).
+  "uzzo-llm-tools.jar!ste.llm.tools.maven.MavenTools": {
+    "jvm": { "e": ["processes", "enableContextClassLoaderOverride", "setContextClassLoader"] },
+    "varenv": { "r": ["PATH"] }
   }
 }
